@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>disable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>TrackHarbor</AssemblyName><Product>TrackHarbor</Product><Title>TrackHarbor</Title></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../MusicDownloader.Core/MusicDownloader.Core.csproj" /></ItemGroup>
+  <PropertyGroup>
+    <Version>0.5.0-beta.1</Version><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

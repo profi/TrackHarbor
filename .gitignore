@@ -1,0 +1,22 @@
+bin/
+obj/
+.vs/
+TestResults/
+*.user
+dist/
+
+# Local state and secrets (never part of a release)
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+cookies.txt
+settings.json
+history.json
+queue.json
+*.db
+*.db-shm
+*.db-wal
+download-archive*.txt
+*.m3u8

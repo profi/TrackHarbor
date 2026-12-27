@@ -1,0 +1,49 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Keep the keys in Light.xaml and Dark.xaml identical: the app swaps one file for the other. -->
+
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F5F6"/>
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="PopupBackgroundBrush" Color="#FFFFFF"/>
+
+    <!-- Interaction overlays, faded in over a control's own background -->
+    <SolidColorBrush x:Key="OverlayBrush" Color="#14000000"/>
+    <SolidColorBrush x:Key="AccentOverlayBrush" Color="#33000000"/>
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#F1F3F4"/>
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="#E6F4F2"/>
+
+    <!-- Borders -->
+    <SolidColorBrush x:Key="BorderBrushSubtle" Color="#E4E7E9"/>
+    <SolidColorBrush x:Key="BorderBrushStrong" Color="#CDD2D6"/>
+    <SolidColorBrush x:Key="CheckBorderBrush" Color="#7A8288"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#8E969B"/>
+
+    <!-- Text -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1A1D1F"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#474F54"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#626A70"/>
+
+    <!-- Accent -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#0F766E"/>
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#DDF1EE"/>
+    <SolidColorBrush x:Key="AccentSoftTextBrush" Color="#0B5F58"/>
+
+    <!-- Status pills -->
+    <SolidColorBrush x:Key="StatusCompletedBg" Color="#DFF3E4"/>
+    <SolidColorBrush x:Key="StatusCompletedFg" Color="#17603A"/>
+    <SolidColorBrush x:Key="StatusActiveBg" Color="#CFEAE6"/>
+    <SolidColorBrush x:Key="StatusActiveFg" Color="#0A524C"/>
+    <SolidColorBrush x:Key="StatusWarningBg" Color="#FCEFD2"/>
+    <SolidColorBrush x:Key="StatusWarningFg" Color="#744606"/>
+    <SolidColorBrush x:Key="StatusFailedBg" Color="#FBE3E3"/>
+    <SolidColorBrush x:Key="StatusFailedFg" Color="#961B1B"/>
+    <SolidColorBrush x:Key="StatusNeutralBg" Color="#E9ECEE"/>
+    <SolidColorBrush x:Key="StatusNeutralFg" Color="#474F54"/>
+
+    <!-- Shadows -->
+    <DropShadowEffect x:Key="CardShadow" Color="#000000" Direction="270" ShadowDepth="1" BlurRadius="6" Opacity="0.07"/>
+    <DropShadowEffect x:Key="PopupShadow" Color="#000000" Direction="270" ShadowDepth="4" BlurRadius="14" Opacity="0.16"/>
+</ResourceDictionary>

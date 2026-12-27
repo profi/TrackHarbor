@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Send to TrackHarbor",
+  "version": "1.0.0",
+  "description": "Save the current page or a link to your local TrackHarbor inbox.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1gT8fWDT/+Dj9lBgxie1ldlDmVL/PHNvm4Ji4+pmjCYXhITyL4ZOflKY+4kd9wDRmXC9MB7qAehwI22snk9FYgyOKJAWGF9BaTRUNwxFaD7gJyqhxfam+x2hyhakgnI/pVQv3bx3Zw3DX5UPnyejxzVxIhn6/JbAqyBFZgw6G49Hy8M6NvP72T6H1/3x8KpDHkNEabzYkBnJq9Cd77ojAxlbZsDKQTJhW+6B5lht+at12sKSkdXQYelI4c/llh1BgCAPWWPc/X6Y9toCoHglws868drmNNnv9mZBD9T1qGXYu4PEPI4JMUGqH9lL+ouKn6TH1/R8a74uQ1oDXjZWkwIDAQAB",
+  "permissions": ["activeTab", "contextMenus", "nativeMessaging"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Send this page to TrackHarbor" }
+}

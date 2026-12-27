@@ -1,0 +1,524 @@
+<Window x:Class="MusicDownloader.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MusicDownloader.App"
+        Title="TrackHarbor"
+        Width="{StaticResource WindowWidth}" Height="{StaticResource WindowHeight}"
+        MinWidth="{StaticResource WindowMinWidth}" MinHeight="{StaticResource WindowMinHeight}"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Closing="Window_Closing">
+    <Window.Resources>
+        <ContextMenu x:Key="TrackDetailsMenu">
+            <MenuItem Header="Copy details" local:Ui.Icon="&#xE8C8;" Click="CopyRowDetails_Click"/>
+            <MenuItem Header="Copy yt-dlp command" local:Ui.Icon="&#xE756;" Click="CopyCommand_Click"/>
+        </ContextMenu>
+    </Window.Resources>
+
+    <Grid Margin="{StaticResource WindowInset}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Margin="{StaticResource GapBottomMd}">
+            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentGroup}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LightThemeButton" GroupName="Theme" Tag="Light" Content="Light" local:Ui.Icon="&#xE706;" Style="{StaticResource SegmentButton}"
+                                 Checked="Theme_Checked" ToolTip="Light theme"/>
+                    <RadioButton x:Name="DarkThemeButton" GroupName="Theme" Tag="Dark" Content="Dark" local:Ui.Icon="&#xE708;" Style="{StaticResource SegmentButton}"
+                                 Checked="Theme_Checked" ToolTip="Dark theme"/>
+                    <RadioButton x:Name="SystemThemeButton" GroupName="Theme" Tag="System" Content="System" local:Ui.Icon="&#xE7F4;" Style="{StaticResource SegmentButton}"
+                                 Checked="Theme_Checked" ToolTip="Follow the Windows app theme"/>
+                </StackPanel>
+            </Border>
+            <Border Width="{StaticResource LogoSize}" Height="{StaticResource LogoSize}" CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource AccentBrush}" Margin="{StaticResource GapRightMd}">
+                <Path Data="M4,18 L4,12 M9,20 L9,8 M14,22 L14,4 M19,19 L19,9 M24,17 L24,13"
+                      Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="{StaticResource LogoStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Stretch="Uniform" Margin="{StaticResource LogoInset}"/>
+            </Border>
+            <TextBlock Text="TrackHarbor" Style="{StaticResource WindowTitle}"/>
+        </DockPanel>
+
+        <!-- Paste, search and destination. Hidden on Settings, which needs the height and never uses it. -->
+        <ContentControl Grid.Row="1" Margin="{StaticResource GapBottomSm}">
+            <ContentControl.Style>
+                <Style TargetType="ContentControl" BasedOn="{StaticResource Card}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected, ElementName=SettingsTab}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+            <StackPanel>
+                <StackPanel x:Name="InputPanel">
+                    <TextBox x:Name="Links" Height="{StaticResource LinksHeight}" Padding="{StaticResource FieldInsetMultiline}" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             AutomationProperties.Name="Source links or search query" TextChanged="Links_TextChanged"
+                             local:Ui.Placeholder="Paste or drop links or text that contains links, or type a search"/>
+                    <TextBlock x:Name="LinkSummary" Style="{StaticResource SecondaryText}" Margin="{StaticResource GapTopSm}" TextWrapping="Wrap" Visibility="Collapsed"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <DockPanel Margin="{StaticResource GapTopMd}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ComboBox x:Name="SearchProviderPicker" SelectedIndex="0" Width="{StaticResource FieldWidthMd}" Margin="{StaticResource GapRightSm}"
+                                      AutomationProperties.Name="Search provider" ToolTip="Search provider for text queries.">
+                                <ComboBoxItem Content="YouTube" Tag="YouTube"/>
+                                <ComboBoxItem Content="SoundCloud" Tag="SoundCloud"/>
+                            </ComboBox>
+                            <TextBox x:Name="SearchLimitBox" Text="10" Width="{StaticResource FieldWidthXs}" Margin="{StaticResource GapRightSm}"
+                                     AutomationProperties.Name="Maximum search results" ToolTip="Maximum search results (1–50)."/>
+                            <Button Content="Search" local:Ui.Icon="&#xE721;" Click="Search_Click" Margin="{StaticResource GapNone}" ToolTip="Search using the first non-empty line in the input box."/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Download MP3" local:Ui.Icon="&#xE896;" Click="QuickDownload_Click" Style="{StaticResource PrimaryButton}"/>
+                            <Button Content="Preview and select" Click="Preview_Click"/>
+                            <Button Content="Add links to queue" Click="Add_Click" Style="{StaticResource SubtleButton}"/>
+                            <Button Content="Save to inbox" Click="SaveToInbox_Click" Style="{StaticResource SubtleButton}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+
+                <Border Style="{StaticResource Divider}" Margin="{StaticResource GapRowMd}"/>
+
+                <Grid x:Name="OptionsPanel">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="3*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="2*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Save to" Style="{StaticResource FieldLabel}" Margin="{StaticResource GapRightSm}"/>
+                    <StackPanel Grid.Column="1" Margin="{StaticResource GapRightSm}">
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="Preset" SelectionChanged="Preset_Changed" DisplayMemberPath="Name" Width="{StaticResource FieldWidthLg}" Margin="{StaticResource GapRightSm}"
+                                      AutomationProperties.Name="Download preset" ToolTip="Apply destination, media, processing and file naming settings."/>
+                            <Button Content="Preset actions" local:Ui.Icon="&#xE712;" local:Ui.IconOnly="True" Click="MoreActions_Click" Style="{StaticResource SubtleButton}" ToolTip="Save, rename or delete a preset" Margin="{StaticResource GapNone}">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Save as preset" Click="SavePreset_Click"/>
+                                        <MenuItem x:Name="PresetRenameMenu" Header="Rename" Click="RenamePreset_Click" IsEnabled="False"/>
+                                        <MenuItem x:Name="PresetDeleteMenu" Header="Delete" Click="DeletePreset_Click" IsEnabled="False"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="PresetStateText" Style="{StaticResource MutedText}" Visibility="Collapsed" Text="Modified"/>
+                    </StackPanel>
+                    <TextBox Grid.Column="2" x:Name="Destination" Margin="{StaticResource GapRightSm}" AutomationProperties.Name="Destination folder"/>
+                    <Button Grid.Column="3" Content="Browse…" local:Ui.Icon="&#xE8B7;" Click="Browse_Click" Margin="{StaticResource GapRightLg}"/>
+                    <TextBlock Grid.Column="4" Text="File name" Style="{StaticResource FieldLabel}" Margin="{StaticResource GapRightSm}"/>
+                    <TextBox Grid.Column="5" x:Name="Filename" AutomationProperties.Name="Optional file name, single track only"
+                             local:Ui.Placeholder="Optional, single track only" ToolTip="Name without extension. Leave empty to use source title and ID."/>
+                </Grid>
+            </StackPanel>
+        </ContentControl>
+
+        <TabControl Grid.Row="2" x:Name="MainTabs" SelectionChanged="InboxTab_Selected">
+            <!-- Queue -->
+            <TabItem x:Name="QueueTab" Header="Download queue" local:Ui.Icon="&#xE8FD;">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Margin="{StaticResource GapBottomSm}">
+                        <TextBox x:Name="QueueFilterBox" DockPanel.Dock="Right" Width="{StaticResource FieldWidthLg}" TextChanged="QueueFilter_Changed" AutomationProperties.Name="Filter queue"
+                                 local:Ui.Placeholder="Filter (Ctrl+F)" ToolTip="Filter queue rows by title, group, state or details."/>
+                        <CheckBox x:Name="FailedOnlyCheck" DockPanel.Dock="Right" Content="Failed only" Checked="FailedOnly_Changed" Unchecked="FailedOnly_Changed" Margin="{StaticResource GapRightMd}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="QueueCountText" DockPanel.Dock="Right" Text="0 items" Style="{StaticResource MutedText}" Margin="{StaticResource GapRightMd}"/>
+                        <!-- These commands lock with the rest of the queue actions while a download runs. -->
+                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsEnabled, ElementName=QueueActions}">
+                            <Button Content="Select all" local:Ui.Icon="&#xE8B3;" Click="SelectAll_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Button Content="Select none" local:Ui.Icon="&#xE8E6;" Click="SelectNone_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Button Content="Expand collection" local:Ui.Icon="&#xE71D;" Click="Expand_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Border Style="{StaticResource ToolbarDivider}"/>
+                            <Button Content="Open file" local:Ui.Icon="&#xE768;" Click="OpenFile_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Button Content="Open folder" local:Ui.Icon="&#xE838;" Click="OpenFolder_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Button Content="Export .m3u8" local:Ui.Icon="&#xEDE1;" Click="Export_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Button Content="More" local:Ui.Icon="&#xE712;" local:Ui.IconOnly="True" Click="MoreActions_Click" Style="{StaticResource SubtleButton}" ToolTip="More queue actions">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Locate existing file…" local:Ui.Icon="&#xE721;" Click="Locate_Click"/>
+                                        <MenuItem Header="Copy error" local:Ui.Icon="&#xE8C8;" Click="CopyError_Click"/>
+                                        <MenuItem Header="Clear results" local:Ui.Icon="&#xE74D;" Click="Clear_Click"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ContentControl Grid.Row="1" Style="{StaticResource Card}" Padding="{StaticResource GridInset}">
+                        <DockPanel>
+                            <TextBlock x:Name="QueuePersistenceNotice" DockPanel.Dock="Top" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="{StaticResource GapBottomSm}" Visibility="Collapsed"/>
+                        <DataGrid x:Name="TracksGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True" SelectionMode="Single" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="ContextMenu" Value="{StaticResource TrackDetailsMenu}"/>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="{StaticResource ColumnCheck}" CanUserResize="False" CanUserSort="False"
+                                                        ElementStyle="{StaticResource CellCheckBox}" EditingElementStyle="{StaticResource CellCheckBoxEditing}"/>
+                                <DataGridTemplateColumn Header="Track or collection" Width="3*" MinWidth="{StaticResource ColumnMinWide}" IsReadOnly="True" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel VerticalAlignment="Center">
+                                                <local:TrackThumbnail DockPanel.Dock="Left" ThumbnailUrl="{Binding ThumbnailUrl}" Width="28" Height="28" Stretch="UniformToFill" Margin="{StaticResource GapRightSm}"/>
+                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Source or group" Binding="{Binding Group}" Width="2*" MinWidth="{StaticResource ColumnMin}" IsReadOnly="True" ElementStyle="{StaticResource CellTextSecondary}" CanUserSort="False"/>
+                                <DataGridTextColumn Header="Length" Binding="{Binding LengthDisplay}" SortMemberPath="DurationSeconds" Width="{StaticResource ColumnShort}" IsReadOnly="True" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTemplateColumn Header="State" Width="{StaticResource ColumnState}" IsReadOnly="True" CellTemplate="{StaticResource StatusPill}" CanUserSort="False"/>
+                                <DataGridTemplateColumn Header="Progress" Width="{StaticResource ColumnProgress}" IsReadOnly="True" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ProgressBar Value="{Binding Progress}" Maximum="100"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Details" Binding="{Binding Detail}" Width="3*" MinWidth="{StaticResource ColumnMinWide}" IsReadOnly="True" ElementStyle="{StaticResource CellTextSecondary}" CanUserSort="False"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        </DockPanel>
+                    </ContentControl>
+
+                    <ContentControl Grid.Row="2" Style="{StaticResource Card}" Padding="{StaticResource CardInsetCompact}" Margin="{StaticResource GapTopSm}">
+                        <DockPanel x:Name="QueueActions">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <Button Content="Retry failed" local:Ui.Icon="&#xE72C;" Click="Retry_Click" Style="{StaticResource ToolbarButton}" Margin="{StaticResource GapRightSm}" ToolTip="Retry failed tracks using each track’s last format and quality."/>
+                                <Button Content="Download selected" local:Ui.Icon="&#xE896;" Click="Download_Click" Style="{StaticResource TonalButton}" Margin="{StaticResource GapNone}" ToolTip="Download the checked rows (Ctrl+Enter)."/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthSm}">
+                                    <Label Content="_Mode" Target="{Binding ElementName=MediaModePicker}"/>
+                                    <ComboBox x:Name="MediaModePicker" SelectedIndex="0" SelectionChanged="MediaMode_Changed">
+                                        <ComboBoxItem Content="Audio" Tag="Audio"/>
+                                        <ComboBoxItem Content="Video" Tag="Video"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel x:Name="AudioFormatPanel" Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthLg}">
+                                    <Label Content="_Format" Target="{Binding ElementName=AudioFormatPicker}"/>
+                                    <ComboBox x:Name="AudioFormatPicker" SelectedIndex="0" SelectionChanged="AudioFormat_Changed">
+                                        <ComboBoxItem Content="MP3" Tag="Mp3"/>
+                                        <ComboBoxItem Content="Best available audio" Tag="Best"/>
+                                        <ComboBoxItem Content="M4A (AAC)" Tag="M4a"/>
+                                        <ComboBoxItem Content="FLAC" Tag="Flac"/>
+                                        <ComboBoxItem Content="WAV" Tag="Wav"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel x:Name="AudioQualityPanel" Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthMd}">
+                                    <Label Content="_Quality" Target="{Binding ElementName=AudioQualityPicker}"/>
+                                    <ComboBox x:Name="AudioQualityPicker" SelectedIndex="0" ToolTip="Applies when the source audio needs to be converted.">
+                                        <ComboBoxItem Content="Best quality" Tag="Best"/>
+                                        <ComboBoxItem Content="320 kbps" Tag="Kbps320"/>
+                                        <ComboBoxItem Content="192 kbps" Tag="Kbps192"/>
+                                        <ComboBoxItem Content="128 kbps" Tag="Kbps128"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel x:Name="VideoOptionsPanel" Orientation="Horizontal" Visibility="Collapsed">
+                                    <StackPanel Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthSm}">
+                                        <Label Content="Container" Target="{Binding ElementName=VideoContainerPicker}"/>
+                                        <ComboBox x:Name="VideoContainerPicker" SelectedIndex="0">
+                                            <ComboBoxItem Content="MP4" Tag="Mp4"/>
+                                            <ComboBoxItem Content="MKV" Tag="Mkv"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthMd}">
+                                        <Label Content="Max resolution" Target="{Binding ElementName=VideoResolutionPicker}"/>
+                                        <ComboBox x:Name="VideoResolutionPicker" SelectedIndex="0">
+                                            <ComboBoxItem Content="Best" Tag="Best"/>
+                                            <ComboBoxItem Content="1080p" Tag="P1080"/>
+                                            <ComboBoxItem Content="720p" Tag="P720"/>
+                                            <ComboBoxItem Content="480p" Tag="P480"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthXs}">
+                                    <Label Content="Start" Target="{Binding ElementName=ClipStart}"/>
+                                    <TextBox x:Name="ClipStart" local:Ui.Placeholder="0:00" ToolTip="Optional clip start time: 1:05, 1:02:03, or 65.5."/>
+                                </StackPanel>
+                                <StackPanel Margin="{StaticResource GapRightLg}" Width="{StaticResource FieldWidthXs}">
+                                    <Label Content="End" Target="{Binding ElementName=ClipEnd}"/>
+                                    <TextBox x:Name="ClipEnd" local:Ui.Placeholder="End" ToolTip="Optional clip end time: 2:30, 1:05:00, or 150."/>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center" Margin="{StaticResource GapRightMd}">
+                                    <CheckBox x:Name="EmbedArtCheck" Content="Cover art" IsChecked="True" Checked="EmbedArt_Changed" Unchecked="EmbedArt_Changed" Margin="{StaticResource GapBottomSm}" ToolTip="Adds the source thumbnail to MP3, M4A and FLAC files."/>
+                                    <CheckBox x:Name="SplitChaptersCheck" Content="Split chapters" ToolTip="Splits chaptered recordings into individual audio files when the source provides chapters."/>
+                                </StackPanel>
+                                <!-- Only WAV shows this, and WAV hides the quality picker, so it takes that space. -->
+                                <TextBlock x:Name="EmbedArtNote" Visibility="Collapsed" MaxWidth="{StaticResource FieldWidthMd}" Style="{StaticResource MutedText}" Text="WAV files cannot hold cover art."/>
+                            </StackPanel>
+                        </DockPanel>
+                    </ContentControl>
+                </Grid>
+            </TabItem>
+
+            <!-- Inbox -->
+            <TabItem x:Name="InboxTab" Header="Inbox" local:Ui.Icon="&#xE715;">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="{StaticResource GapBottomSm}">
+                        <Button Content="Edit link…" local:Ui.Icon="&#xE70F;" Click="EditInboxLink_Click" Style="{StaticResource SubtleButton}"/>
+                        <Button Content="Copy link" local:Ui.Icon="&#xE8C8;" Click="CopyInboxLink_Click" Style="{StaticResource SubtleButton}"/>
+                        <Button Content="Remove selected link" local:Ui.Icon="&#xE74D;" Click="RemoveInboxLink_Click" Style="{StaticResource SubtleButton}"/>
+                        <Border Style="{StaticResource ToolbarDivider}"/>
+                        <Button Content="Watch / unwatch" local:Ui.Icon="&#xE7B3;" Click="ToggleWatchInbox_Click" Style="{StaticResource SubtleButton}"/>
+                        <Button Content="Title filter" Click="WatchTitleFilter_Click" Style="{StaticResource SubtleButton}"/>
+                        <Button Content="Check watched playlists" local:Ui.Icon="&#xE72C;" Click="CheckWatchedInbox_Click" Style="{StaticResource SubtleButton}"/>
+                    </StackPanel>
+                    <ContentControl Grid.Row="1" Style="{StaticResource Card}" Padding="{StaticResource GridInset}">
+                        <DataGrid x:Name="InboxGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Watch" HeaderStyle="{StaticResource CenteredColumnHeader}" Binding="{Binding IsWatched, Mode=OneWay}" Width="{StaticResource ColumnWatch}" CanUserResize="False" ElementStyle="{StaticResource CellCheckBox}"/>
+                                <DataGridTextColumn Header="Saved link" Binding="{Binding Url}" Width="3*" MinWidth="{StaticResource ColumnMinWide}" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" MinWidth="{StaticResource ColumnMin}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="Saved" Binding="{Binding CapturedAt.LocalDateTime, StringFormat=g}" Width="{StaticResource ColumnDate}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="Checked" Binding="{Binding LastCheckedAt.LocalDateTime, StringFormat=g}" Width="{StaticResource ColumnDate}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="Title contains" Binding="{Binding TitleFilter}" Width="{StaticResource ColumnCompact}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="Last check error" Binding="{Binding LastError}" Width="2*" ElementStyle="{StaticResource CellTextSecondary}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </ContentControl>
+                    <ContentControl Grid.Row="2" Style="{StaticResource Card}" Padding="{StaticResource CardInsetCompact}" Margin="{StaticResource GapTopSm}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Preview / retry preview" Click="PreviewInbox_Click"/>
+                                <Button Content="Download MP3" local:Ui.Icon="&#xE896;" Click="DownloadInbox_Click" Style="{StaticResource TonalButton}" Margin="{StaticResource GapNone}" ToolTip="Download the selected link as MP3."/>
+                            </StackPanel>
+                            <TextBlock x:Name="InboxNotice" Style="{StaticResource SecondaryText}" Margin="{StaticResource GapRightLg}"/>
+                        </DockPanel>
+                    </ContentControl>
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="HistoryTab" Header="History" local:Ui.Icon="&#xE81C;">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="{StaticResource GapBottomSm}">
+                        <TextBox x:Name="HistoryFilter" DockPanel.Dock="Right" Width="{StaticResource FieldWidthLg}" TextChanged="HistoryFilter_Changed" local:Ui.Placeholder="Search title or source" AutomationProperties.Name="Search history"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="HistoryOpenFile" Content="Open file" Click="HistoryOpenFile_Click" Style="{StaticResource SubtleButton}" IsEnabled="False"/>
+                            <Button x:Name="HistoryOpenFolder" Content="Open folder" Click="HistoryOpenFolder_Click" Style="{StaticResource SubtleButton}" IsEnabled="False"/>
+                            <Button x:Name="HistoryCopyLink" Content="Copy link" Click="HistoryCopyLink_Click" Style="{StaticResource SubtleButton}" IsEnabled="False"/>
+                            <Button x:Name="HistoryRemove" Content="Remove from history" Click="HistoryRemove_Click" Style="{StaticResource SubtleButton}" IsEnabled="False"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentControl Grid.Row="1" Style="{StaticResource Card}" Padding="{StaticResource GridInset}">
+                        <DataGrid x:Name="HistoryGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" SelectionChanged="HistorySelection_Changed">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="3*" MinWidth="{StaticResource ColumnMinWide}" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="Source" Binding="{Binding Service}" Width="{StaticResource ColumnCompact}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="Format" Binding="{Binding Format}" Width="{StaticResource ColumnShort}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="Downloaded" Binding="{Binding CompletedAt.LocalDateTime, StringFormat=g}" Width="{StaticResource ColumnDate}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                                <DataGridTextColumn Header="File" Binding="{Binding Path}" Width="3*" MinWidth="{StaticResource ColumnMinWide}" ElementStyle="{StaticResource CellTextSecondary}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </ContentControl>
+                    <ContentControl Grid.Row="2" Style="{StaticResource Card}" Padding="{StaticResource CardInsetCompact}" Margin="{StaticResource GapTopSm}">
+                        <DockPanel>
+                            <Button x:Name="HistoryRedownload" DockPanel.Dock="Right" Content="Download again" Click="HistoryRedownload_Click" IsEnabled="False" Style="{StaticResource TonalButton}" Margin="{StaticResource GapNone}" ToolTip="Retry a missing file without changing the archive setting."/>
+                            <TextBlock x:Name="HistoryNotice" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="{StaticResource GapRightMd}"/>
+                        </DockPanel>
+                    </ContentControl>
+                </Grid>
+            </TabItem>
+
+            <!-- Settings -->
+            <TabItem x:Name="SettingsTab" Header="Settings" local:Ui.Icon="&#xE713;">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="{StaticResource SettingsScrollInset}">
+                    <StackPanel x:Name="SettingsPanel">
+                        <TextBlock x:Name="AppVersionText" Style="{StaticResource SecondaryText}" Margin="{StaticResource GapTopSm}"/>
+                        <Expander Header="Tools" local:Ui.Description="Where yt-dlp and FFmpeg live, and whether to skip finished tracks" local:Ui.Icon="&#xE90F;" Style="{StaticResource SettingsCard}" IsExpanded="True">
+                            <StackPanel>
+                                <HeaderedContentControl Header="yt-dlp executable" local:Ui.Description="Full path to yt-dlp.exe" Style="{StaticResource SettingRow}">
+                                    <StackPanel><TextBox x:Name="EnginePath" Width="{StaticResource FieldWidthWide}" AutomationProperties.Name="yt-dlp executable"/><StackPanel Orientation="Horizontal"><TextBlock x:Name="EngineReady" Text="Checking..." Style="{StaticResource MutedText}" VerticalAlignment="Center"/><Button Content="Install yt-dlp" Tag="YtDlp" Click="InstallTool_Click"/></StackPanel></StackPanel>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="FFmpeg folder" local:Ui.Description="Must contain both ffmpeg.exe and ffprobe.exe" Style="{StaticResource SettingRow}">
+                                    <StackPanel><TextBox x:Name="FfmpegPath" Width="{StaticResource FieldWidthWide}" AutomationProperties.Name="FFmpeg folder"/><StackPanel Orientation="Horizontal"><TextBlock x:Name="FfmpegReady" Text="Checking..." Style="{StaticResource MutedText}" VerticalAlignment="Center"/><Button Content="Install FFmpeg" Tag="Ffmpeg" Click="InstallTool_Click"/></StackPanel></StackPanel>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="JavaScript runtime" local:Ui.Description="Deno or Node executable, recommended for YouTube" Style="{StaticResource SettingRow}">
+                                    <StackPanel><TextBox x:Name="RuntimePath" Width="{StaticResource FieldWidthWide}" AutomationProperties.Name="JavaScript runtime executable"/><StackPanel Orientation="Horizontal"><TextBlock x:Name="RuntimeReady" Text="Checking..." Style="{StaticResource MutedText}" VerticalAlignment="Center"/><Button Content="Install Deno" Tag="Deno" Click="InstallTool_Click"/></StackPanel></StackPanel>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource SettingRow}">
+                                    <HeaderedContentControl.Header>
+                                        <CheckBox x:Name="UseArchive" Content="Skip archived audio versions" local:Ui.Description="Leaves out tracks you already downloaded in the same format" IsChecked="True"/>
+                                    </HeaderedContentControl.Header>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Check and update" local:Ui.Description="Saves every setting on this page, then confirms the tools run" Style="{StaticResource SettingRow}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Update yt-dlp" Click="UpdateEngine_Click"/>
+                                        <Button Content="Save and check tools" Click="CheckTools_Click" Style="{StaticResource PrimaryButton}" Margin="{StaticResource GapNone}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="Network" local:Ui.Description="Parallel downloads, speed limit, retries and pauses" local:Ui.Icon="&#xE774;" Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <HeaderedContentControl Header="Parallel downloads" local:Ui.Description="1 to 4. Use 1 to download one at a time." Style="{StaticResource SettingRow}">
+                                    <TextBox x:Name="ConcurrencyBox" Text="1" Width="{StaticResource FieldWidthXs}" AutomationProperties.Name="Parallel downloads"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Speed limit" local:Ui.Description="For example 2M or 500K. Leave empty for no limit." Style="{StaticResource SettingRow}">
+                                    <TextBox x:Name="LimitRateBox" Width="{StaticResource FieldWidthSm}" AutomationProperties.Name="Speed limit" local:Ui.Placeholder="No limit"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Retries" local:Ui.Description="0 to 20" Style="{StaticResource SettingRow}">
+                                    <TextBox x:Name="RetriesBox" Text="0" Width="{StaticResource FieldWidthXs}" AutomationProperties.Name="Retries"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Pause between downloads" local:Ui.Description="In seconds. Minimum up to 60, maximum up to 120." Style="{StaticResource SettingRow}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox x:Name="SleepMinBox" Text="0" Width="{StaticResource FieldWidthXs}" Margin="{StaticResource GapRightSm}" AutomationProperties.Name="Minimum pause in seconds"/>
+                                        <TextBlock Text="to" Style="{StaticResource MutedText}" Margin="{StaticResource GapRightSm}"/>
+                                        <TextBox x:Name="SleepMaxBox" Text="0" Width="{StaticResource FieldWidthXs}" AutomationProperties.Name="Maximum pause in seconds"/>
+                                    </StackPanel>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="Watched playlists" local:Ui.Description="Check for new tracks while TrackHarbor is open" local:Ui.Icon="&#xE7B3;" Style="{StaticResource SettingsCard}">
+                            <HeaderedContentControl Header="Automatic checks" local:Ui.Description="New tracks are queued for review, never downloaded automatically." Style="{StaticResource SettingRow}">
+                                <ComboBox x:Name="WatchIntervalPicker" SelectedIndex="0" SelectionChanged="WatchInterval_Changed" Width="{StaticResource FieldWidthLg}">
+                                    <ComboBoxItem Content="Off" Tag="Off"/>
+                                    <ComboBoxItem Content="Every hour" Tag="Hourly"/>
+                                    <ComboBoxItem Content="Every 6 hours" Tag="Every6Hours"/>
+                                    <ComboBoxItem Content="Daily" Tag="Daily"/>
+                                </ComboBox>
+                            </HeaderedContentControl>
+                        </Expander>
+                        <Expander Header="Audio processing" local:Ui.Description="Segment removal, loudness, fade-out and lyrics" local:Ui.Icon="&#xE9E9;" Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <HeaderedContentControl Style="{StaticResource SettingRow}">
+                                    <HeaderedContentControl.Header>
+                                        <CheckBox x:Name="SponsorBlockCheck" Content="Remove SponsorBlock segments" local:Ui.Description="YouTube only. Separate categories with commas."/>
+                                    </HeaderedContentControl.Header>
+                                    <TextBox x:Name="SponsorBlockBox" Text="music_offtopic" Width="{StaticResource FieldWidthXl}" AutomationProperties.Name="SponsorBlock categories" ToolTip="Categories: music_offtopic, sponsor, intro, outro, selfpromo, preview, filler, interaction."/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource SettingRow}">
+                                    <HeaderedContentControl.Header>
+                                        <CheckBox x:Name="NormalizeLoudnessCheck" Content="Normalize loudness" local:Ui.Description="Target in LUFS, from -30 to -5. Applies when audio is converted."/>
+                                    </HeaderedContentControl.Header>
+                                    <TextBox x:Name="TargetLufsBox" Text="-14" Width="{StaticResource FieldWidthXs}" AutomationProperties.Name="Target loudness in LUFS"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Fade-out" local:Ui.Description="In seconds. 0 turns it off." Style="{StaticResource SettingRow}">
+                                    <TextBox x:Name="FadeOutBox" Text="0" Width="{StaticResource FieldWidthXs}" AutomationProperties.Name="Fade-out in seconds"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Lyrics" local:Ui.Description="Language codes separated by commas, for example en,.* or en,es" Style="{StaticResource SettingRow}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox x:Name="LyricsModePicker" SelectedIndex="0" Width="{StaticResource FieldWidthLg}" Margin="{StaticResource GapRightSm}" AutomationProperties.Name="Lyrics">
+                                            <ComboBoxItem Content="None" Tag="None"/>
+                                            <ComboBoxItem Content="Sidecar .lrc" Tag="SidecarLrc"/>
+                                            <ComboBoxItem Content="Embed if supported" Tag="EmbedIfSupported"/>
+                                        </ComboBox>
+                                        <TextBox x:Name="LyricsLangsBox" Text="en,.*" Width="{StaticResource FieldWidthSm}" AutomationProperties.Name="Lyrics languages"/>
+                                    </StackPanel>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="Metadata and filtering" local:Ui.Description="Title cleanup, artist names and track length" local:Ui.Icon="&#xE8EC;" Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <HeaderedContentControl Style="{StaticResource SettingRow}">
+                                    <HeaderedContentControl.Header>
+                                        <CheckBox x:Name="CleanMetadataCheck" Content="Clean up video titles" local:Ui.Description="Removes tags such as (Official Video) and [Lyrics]"/>
+                                    </HeaderedContentControl.Header>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource SettingRow}">
+                                    <HeaderedContentControl.Header>
+                                        <CheckBox x:Name="InferArtistCheck" Content="Fill in missing artists" local:Ui.Description="Reads the artist from titles written as Artist - Title"/>
+                                    </HeaderedContentControl.Header>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Track length" local:Ui.Description="In seconds. 0 means no limit." Style="{StaticResource SettingRow}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox x:Name="MinDurationBox" Text="0" Width="{StaticResource FieldWidthXs}" Margin="{StaticResource GapRightSm}" AutomationProperties.Name="Minimum length in seconds"/>
+                                        <TextBlock Text="to" Style="{StaticResource MutedText}" Margin="{StaticResource GapRightSm}"/>
+                                        <TextBox x:Name="MaxDurationBox" Text="0" Width="{StaticResource FieldWidthXs}" AutomationProperties.Name="Maximum length in seconds"/>
+                                    </StackPanel>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="File naming" local:Ui.Description="How downloaded files and folders are named" local:Ui.Icon="&#xE8AC;" Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <HeaderedContentControl Header="Preset" Style="{StaticResource SettingRow}">
+                                    <ComboBox x:Name="OutputTemplatePicker" SelectedIndex="0" Width="{StaticResource FieldWidthXl}" AutomationProperties.Name="File naming preset">
+                                        <ComboBoxItem Content="Title [id]" Tag="TitleAndId"/>
+                                        <ComboBoxItem Content="Artist - Title [id]" Tag="ArtistDashTitle"/>
+                                        <ComboBoxItem Content="Album / 01 - Title" Tag="AlbumTrackNumber"/>
+                                        <ComboBoxItem Content="Custom" Tag="Custom"/>
+                                    </ComboBox>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Custom template" local:Ui.Description="A relative yt-dlp template without an extension. Used by the Custom preset." Style="{StaticResource SettingRow}">
+                                    <TextBox x:Name="CustomTemplateBox" Width="{StaticResource FieldWidthWide}" AutomationProperties.Name="Custom template" local:Ui.Placeholder="%(artist)s/%(title)s"/>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="Authentication" local:Ui.Description="Cookies for sources that need a sign-in" local:Ui.Icon="&#xE8D7;" Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <HeaderedContentControl Header="Sign-in method" Style="{StaticResource SettingRow}">
+                                    <ComboBox x:Name="AuthModePicker" SelectedIndex="0" Width="{StaticResource FieldWidthLg}" AutomationProperties.Name="Sign-in method">
+                                        <ComboBoxItem Content="None" Tag="None"/>
+                                        <ComboBoxItem Content="Browser" Tag="Browser"/>
+                                        <ComboBoxItem Content="Cookie file" Tag="CookieFile"/>
+                                    </ComboBox>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Browser" local:Ui.Description="Used when the method is Browser" Style="{StaticResource SettingRow}">
+                                    <ComboBox x:Name="CookieBrowserPicker" SelectedIndex="0" Width="{StaticResource FieldWidthLg}" AutomationProperties.Name="Cookie browser">
+                                        <ComboBoxItem Content="Chrome" Tag="chrome"/>
+                                        <ComboBoxItem Content="Edge" Tag="edge"/>
+                                        <ComboBoxItem Content="Firefox" Tag="firefox"/>
+                                        <ComboBoxItem Content="Brave" Tag="brave"/>
+                                        <ComboBoxItem Content="Opera" Tag="opera"/>
+                                        <ComboBoxItem Content="Vivaldi" Tag="vivaldi"/>
+                                    </ComboBox>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Header="Cookie file" local:Ui.Description="A Netscape cookies.txt file. Keep it private and never share it." Style="{StaticResource SettingRow}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox x:Name="CookieFileBox" Width="{StaticResource FieldWidthXl}" Margin="{StaticResource GapRightSm}" AutomationProperties.Name="Cookie file"/>
+                                        <Button Content="Browse…" local:Ui.Icon="&#xE8B7;" Click="BrowseCookieFile_Click" Margin="{StaticResource GapNone}" ToolTip="Browse for a cookie file"/>
+                                    </StackPanel>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="Chrome integration" local:Ui.Description="Save links from Chrome straight to your inbox" local:Ui.Icon="&#xE71B;" Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <HeaderedContentControl Header="Extension" local:Ui.Description="In chrome://extensions, turn on Developer mode, choose Load unpacked, then select this folder." Style="{StaticResource SettingRow}">
+                                    <Button Content="Open extension folder" local:Ui.Icon="&#xE838;" Click="OpenChromeFolder_Click" Margin="{StaticResource GapNone}"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource SettingRow}">
+                                    <HeaderedContentControl.Header>
+                                        <TextBlock x:Name="ChromeStatus" Style="{StaticResource SecondaryText}"/>
+                                    </HeaderedContentControl.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Unregister host" Click="UnregisterChrome_Click" Style="{StaticResource SubtleButton}"/>
+                                        <Button Content="Register / repair host" Click="RegisterChrome_Click" Margin="{StaticResource GapNone}"/>
+                                    </StackPanel>
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Status -->
+        <DockPanel Grid.Row="3" Margin="{StaticResource GapTopSm}">
+            <Button DockPanel.Dock="Right" x:Name="CancelButton" Content="Cancel operation" local:Ui.Icon="&#xE711;" Click="Cancel_Click" IsEnabled="False" Margin="{StaticResource GapLeftMd}"/>
+            <TextBlock x:Name="Status" Text="Ready" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+    </Grid>
+</Window>

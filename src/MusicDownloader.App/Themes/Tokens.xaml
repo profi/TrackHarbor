@@ -1,0 +1,133 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- Values that are the same in every theme. Colors and shadows live in Light.xaml and Dark.xaml. -->
+
+    <!-- Typography -->
+    <FontFamily x:Key="TextFont">Segoe UI Variable Text, Segoe UI Variable, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Variable, Segoe UI</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <sys:Double x:Key="FontSizeCaption">12</sys:Double>
+    <sys:Double x:Key="FontSizeBody">13</sys:Double>
+    <sys:Double x:Key="FontSizeSection">14</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">20</sys:Double>
+    <sys:Double x:Key="IconSizeSmall">10</sys:Double>
+    <sys:Double x:Key="IconSize">14</sys:Double>
+    <sys:Double x:Key="IconSizeLarge">18</sys:Double>
+
+    <!-- Corner radius -->
+    <CornerRadius x:Key="RadiusSmall">4</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">6</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">8</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">11</CornerRadius>
+    <CornerRadius x:Key="RadiusBar">2</CornerRadius>
+
+    <!-- Strokes -->
+    <Thickness x:Key="StrokeNone">0</Thickness>
+    <Thickness x:Key="Stroke">1</Thickness>
+    <Thickness x:Key="StrokeBottom">0,0,0,1</Thickness>
+    <Thickness x:Key="StrokeTop">0,1,0,0</Thickness>
+    <Thickness x:Key="StrokeFocus">2</Thickness>
+
+    <!-- Spacing, on a 4px grid -->
+    <Thickness x:Key="GapNone">0</Thickness>
+    <Thickness x:Key="GapRightXs">0,0,4,0</Thickness>
+    <Thickness x:Key="GapRightSm">0,0,8,0</Thickness>
+    <Thickness x:Key="GapRightMd">0,0,12,0</Thickness>
+    <Thickness x:Key="GapRightLg">0,0,16,0</Thickness>
+    <Thickness x:Key="GapLeftSm">8,0,0,0</Thickness>
+    <Thickness x:Key="GapLeftMd">12,0,0,0</Thickness>
+    <Thickness x:Key="GapLeftLg">16,0,0,0</Thickness>
+    <Thickness x:Key="GapTopSm">0,8,0,0</Thickness>
+    <Thickness x:Key="GapTopMd">0,12,0,0</Thickness>
+    <Thickness x:Key="GapTopLg">0,16,0,0</Thickness>
+    <Thickness x:Key="GapBottomXs">0,0,0,4</Thickness>
+    <Thickness x:Key="GapBottomSm">0,0,0,8</Thickness>
+    <Thickness x:Key="GapBottomMd">0,0,0,12</Thickness>
+    <Thickness x:Key="GapSides">8,0</Thickness>
+    <Thickness x:Key="GapRowMd">0,12</Thickness>
+
+    <!-- Insets -->
+    <Thickness x:Key="WindowInset">24,8,24,12</Thickness>
+    <Thickness x:Key="DialogInset">24</Thickness>
+    <Thickness x:Key="CardInset">16</Thickness>
+    <Thickness x:Key="CardInsetCompact">16,12</Thickness>
+    <Thickness x:Key="GridInset">4</Thickness>
+    <Thickness x:Key="SettingsBodyInset">48,0,16,8</Thickness>
+    <Thickness x:Key="SettingsScrollInset">0,0,8,0</Thickness>
+    <Thickness x:Key="ButtonInset">12,0</Thickness>
+    <Thickness x:Key="ButtonInsetPrimary">16,0</Thickness>
+    <Thickness x:Key="ButtonInsetSubtle">8,0</Thickness>
+    <Thickness x:Key="FieldInset">8,0</Thickness>
+    <Thickness x:Key="FieldInsetMultiline">8,8</Thickness>
+    <Thickness x:Key="TabInset">12,8,12,10</Thickness>
+    <Thickness x:Key="CellInset">8,0</Thickness>
+    <Thickness x:Key="HeaderCellInset">8,8</Thickness>
+    <Thickness x:Key="PillInset">8,3,10,3</Thickness>
+    <Thickness x:Key="MenuInset">4</Thickness>
+    <Thickness x:Key="MenuItemInset">8,7,16,7</Thickness>
+    <Thickness x:Key="ToolTipInset">8,6</Thickness>
+    <Thickness x:Key="PopupShadowInset">12,4,12,16</Thickness>
+    <Thickness x:Key="FocusOutset">-3</Thickness>
+    <Thickness x:Key="FocusInset">1</Thickness>
+    <Thickness x:Key="LogoInset">7</Thickness>
+    <Thickness x:Key="SegmentInset">2</Thickness>
+    <Thickness x:Key="PlaceholderNudge">2,0</Thickness>
+    <Thickness x:Key="PillIconGap">0,0,6,0</Thickness>
+    <Thickness x:Key="RowGap">0,1</Thickness>
+    <Thickness x:Key="ScrollThumbInset">4</Thickness>
+
+    <!-- Control and layout sizes -->
+    <sys:Double x:Key="ControlHeight">32</sys:Double>
+    <sys:Double x:Key="SegmentHeight">28</sys:Double>
+    <sys:Double x:Key="GripperWidth">8</sys:Double>
+    <!-- Cancels the left side of PopupShadowInset, so the list lines up with its box. -->
+    <sys:Double x:Key="PopupOffset">-12</sys:Double>
+    <sys:Double x:Key="CheckBoxSize">18</sys:Double>
+    <sys:Double x:Key="RowHeight">40</sys:Double>
+    <sys:Double x:Key="ProgressHeight">4</sys:Double>
+    <sys:Double x:Key="ScrollBarSize">12</sys:Double>
+    <sys:Double x:Key="ScrollThumbMinLength">32</sys:Double>
+    <sys:Double x:Key="TabIndicatorHeight">3</sys:Double>
+    <sys:Double x:Key="SelectionBarWidth">3</sys:Double>
+    <sys:Double x:Key="SelectionBarHeight">16</sys:Double>
+    <sys:Double x:Key="DividerThickness">1</sys:Double>
+    <sys:Double x:Key="DividerHeight">20</sys:Double>
+    <sys:Double x:Key="LogoSize">32</sys:Double>
+    <sys:Double x:Key="LogoStroke">2.4</sys:Double>
+    <sys:Double x:Key="LinksHeight">56</sys:Double>
+    <sys:Double x:Key="MenuMaxHeight">320</sys:Double>
+    <sys:Double x:Key="ToolTipMaxWidth">420</sys:Double>
+    <sys:Double x:Key="SettingsIconColumn">32</sys:Double>
+    <sys:Double x:Key="FieldWidthXs">64</sys:Double>
+    <sys:Double x:Key="FieldWidthSm">96</sys:Double>
+    <sys:Double x:Key="FieldWidthMd">128</sys:Double>
+    <sys:Double x:Key="FieldWidthLg">168</sys:Double>
+    <sys:Double x:Key="FieldWidthXl">240</sys:Double>
+    <sys:Double x:Key="FieldWidthWide">400</sys:Double>
+    <sys:Double x:Key="DialogFieldWidth">480</sys:Double>
+    <sys:Double x:Key="WindowWidth">1240</sys:Double>
+    <sys:Double x:Key="WindowHeight">860</sys:Double>
+    <sys:Double x:Key="WindowMinWidth">1024</sys:Double>
+    <sys:Double x:Key="WindowMinHeight">700</sys:Double>
+    <!-- Below this window width, toolbar buttons show only their icon. -->
+    <sys:Double x:Key="CompactWidth">1180</sys:Double>
+
+    <!-- Table columns -->
+    <DataGridLength x:Key="ColumnCheck">44</DataGridLength>
+    <DataGridLength x:Key="ColumnWatch">72</DataGridLength>
+    <DataGridLength x:Key="ColumnState">136</DataGridLength>
+    <DataGridLength x:Key="ColumnProgress">112</DataGridLength>
+    <DataGridLength x:Key="ColumnDate">152</DataGridLength>
+    <DataGridLength x:Key="ColumnShort">64</DataGridLength>
+    <DataGridLength x:Key="ColumnCompact">120</DataGridLength>
+    <sys:Double x:Key="ColumnMin">120</sys:Double>
+    <sys:Double x:Key="ColumnMinWide">176</sys:Double>
+
+    <!-- Motion -->
+    <Duration x:Key="MotionFast">0:0:0.12</Duration>
+    <Duration x:Key="MotionNormal">0:0:0.16</Duration>
+
+    <!-- Opacity -->
+    <sys:Double x:Key="DisabledOpacity">0.45</sys:Double>
+</ResourceDictionary>
