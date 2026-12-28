@@ -5,6 +5,8 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using MusicDownloader.App;
 using MusicDownloader.Core;
+using DragDeltaEventArgs = System.Windows.Controls.Primitives.DragDeltaEventArgs;
+using Thumb = System.Windows.Controls.Primitives.Thumb;
 
 internal static partial class Program
 {
@@ -119,6 +121,22 @@ internal static partial class Program
         var reopenedGrid = Control<DataGrid>(reopened, "TracksGrid");
         PumpUntil(() => reopened.IsLoaded && reopenedGrid.IsEnabled, TimeSpan.FromSeconds(45));
         Check(reopenedGrid.IsEnabled, "startup tool detection leaves the queue enabled");
+        var links = Control<TextBox>(reopened, "Links");
+        var resizeGrip = Control<Thumb>(reopened, "LinksResizeGrip");
+        Check(links.ActualHeight == 120, "paste box starts at the taller default");
+        resizeGrip.RaiseEvent(new DragDeltaEventArgs(0, 40) { RoutedEvent = Thumb.DragDeltaEvent });
+        reopened.UpdateLayout();
+        Check(links.ActualHeight == 160, "dragging the paste box grip increases its height");
+        resizeGrip.RaiseEvent(new DragDeltaEventArgs(0, 1000) { RoutedEvent = Thumb.DragDeltaEvent });
+        reopened.Height = reopened.MinHeight;
+        reopened.UpdateLayout();
+        Check(links.ActualHeight <= Math.Ceiling(links.MaxHeight) && reopenedGrid.ActualHeight >= 50,
+            "paste box expansion leaves room for the queue at minimum window height");
+        resizeGrip.RaiseEvent(new DragDeltaEventArgs(0, -1000) { RoutedEvent = Thumb.DragDeltaEvent });
+        reopened.UpdateLayout();
+        Check(links.ActualHeight == links.MinHeight, "dragging upward stops at the minimum paste box height");
+        reopened.Height = (double)reopened.FindResource("WindowHeight");
+        reopened.UpdateLayout();
         var reopenedRows = reopenedGrid.Items.Cast<Track>().ToArray();
         reopenedRows[2].Selected = false;
         var reopenedFilter = Control<TextBox>(reopened, "QueueFilterBox");
@@ -135,6 +153,22 @@ internal static partial class Program
         ClickRowMenu(reopenedGrid, reopenedRows[2], "Remove from queue");
         Check(reopenedGrid.Items.Cast<Track>().Single() == reopenedRows[0], "queue context menu removes the clicked row");
 
+        reopened.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            var editor = app.Windows.OfType<Window>().Single(window => window.Title == "Set clip range");
+            var fields = ((StackPanel)editor.Content).Children.OfType<TextBox>().ToArray();
+            fields[0].Text = "0:15";
+            fields[1].Text = "0:30";
+            Descendants<Button>(editor).Single(button => Equals(button.Content, "Save range"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }));
+        ClickRowMenu(reopenedGrid, reopenedRows[0], "Set clip range…");
+        Check(reopenedRows[0].ClipDisplay == "0:15–0:30", "editing a track shows its own clip range");
+
+        links.Text = @"https://example.invalid/clip\0:20\0:40";
+        Check(Control<TextBlock>(reopened, "LinkSummary").Text.Contains("1 clip"), "pasted range is recognized in the paste box");
+        links.Clear();
+
         Control<TabItem>(reopened, "InboxTab").IsSelected = true;
         var inboxGrid = Control<DataGrid>(reopened, "InboxGrid");
         var inboxRows = inboxGrid.Items.Cast<InboxCapture>().ToArray();
@@ -143,7 +177,11 @@ internal static partial class Program
         Check(inbox.Read().Single().RequestId == keptLink.RequestId, "Inbox context menu removes the clicked saved link");
         reopened.Close();
         using (var queue = new QueueStore(storage))
-            Check(queue.Restore().Tracks.Single().Id == "a", "queue removals persist on close");
+        {
+            var remaining = queue.Restore().Tracks.Single();
+            Check(remaining.Id == "a", "queue removals persist on close");
+            Check(remaining.Clip == ClipRange.Create(15000, 30000), "edited clip range persists on close");
+        }
         app.Shutdown();
         Console.WriteLine("WPF isolated smoke checks passed. No real user data or external media accessed.");
         return 0;

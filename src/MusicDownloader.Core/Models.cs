@@ -10,6 +10,7 @@ public sealed class Track : INotifyPropertyChanged
     private string state = "Ready", detail = "", localPath = "", title = "";
     private double progress;
     private AudioSelection? lastAudioSelection;
+    private ClipRange? clip;
     private List<string> additionalPaths = [];
     private double? durationSeconds;
     private string? thumbnailUrl;
@@ -20,6 +21,19 @@ public sealed class Track : INotifyPropertyChanged
     public bool IsCollection { get; set; }
     public bool RequiresPreview { get; init; }
     public AudioSelection? LastAudioSelection { get => lastAudioSelection; set => Set(ref lastAudioSelection, value); }
+    public ClipRange? Clip
+    {
+        get => clip;
+        set
+        {
+            if (clip == value) return;
+            Set(ref clip, value);
+            PropertyChanged?.Invoke(this, new(nameof(ClipDisplay)));
+        }
+    }
+    public bool CanSetClip => !IsCollection && !RequiresPreview && InboxStore.IsSourceUrl(Url);
+    public string ClipDisplay => Clip is { } range ? $"{ClipRange.FormatTime(range.StartMs)}–{(range.EndMs is { } end ? ClipRange.FormatTime(end) : "end")}" : "Set clip…";
+    public AudioSelection ApplyClip(AudioSelection audio) => Clip is { } range ? audio with { Clip = range } : audio;
     public bool Selected { get => selected; set => Set(ref selected, value); }
     public string Title { get => title; set => Set(ref title, value); }
     public string State { get => state; set => Set(ref state, value); }
@@ -428,6 +442,30 @@ public static class LyricsHelper
 /// </summary>
 public sealed record ClipRange(long StartMs, long? EndMs)
 {
+    /// <summary>Blank start means zero. Blank end means the end of the source.</summary>
+    public static ClipRange? FromText(string? start, string? end)
+    {
+        if (string.IsNullOrWhiteSpace(start) && string.IsNullOrWhiteSpace(end)) return null;
+        long startMs = 0;
+        if (!string.IsNullOrWhiteSpace(start) && !TryParseTime(start, out startMs))
+            throw new ArgumentException("Enter a valid start time, such as 1:05 or 65.5.");
+        if (string.IsNullOrWhiteSpace(end)) return Create(startMs, null);
+        if (!TryParseTime(end, out var endMs))
+            throw new ArgumentException("Enter a valid end time, such as 2:30 or 150.");
+        return Create(startMs, endMs);
+    }
+
+    public static string FormatTime(long milliseconds)
+    {
+        var seconds = milliseconds / 1000;
+        var minutes = seconds / 60;
+        var fraction = milliseconds % 1000;
+        var clock = minutes >= 60
+            ? string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:00}:{seconds % 60:00}")
+            : string.Create(CultureInfo.InvariantCulture, $"{minutes}:{seconds % 60:00}");
+        return fraction == 0 ? clock : clock + "." + fraction.ToString("000", CultureInfo.InvariantCulture).TrimEnd('0');
+    }
+
     /// <summary>Validates and builds a range; the message is meant to be shown to the user.</summary>
     public static ClipRange Create(long startMs, long? endMs)
     {

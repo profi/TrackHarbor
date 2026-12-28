@@ -89,6 +89,37 @@ public sealed class LinkScanTests
     }
 
     [Theory]
+    [InlineData(@"https://youtu.be/a\1:05\90", 65000, 90000L)]
+    [InlineData(@"<https://youtu.be/a><1:05><1:30>", 65000, 90000L)]
+    [InlineData(@"\<https://youtu.be/a>\<1:05>\<1:30>", 65000, 90000L)]
+    [InlineData(@"https://youtu.be/a\\15.5", 0, 15500L)]
+    [InlineData(@"https://youtu.be/a\25\", 25000, null)]
+    public void ParsesPastedClipRanges(string line, long start, long? end)
+    {
+        var source = Assert.Single(LinkScan.Parse(line).Sources);
+        Assert.Equal("https://youtu.be/a", source.Url);
+        Assert.Equal(new ClipRange(start, end), source.Clip);
+        Assert.Equal(line, source.ClipLine);
+    }
+
+    [Fact]
+    public void KeepsDistinctRangesAndNeverDownloadsInvalidClipsAsFullTracks()
+    {
+        var scan = LinkScan.Parse("""
+            https://youtu.be/a
+            https://youtu.be/a\5\15
+            <https://youtube.com/watch?v=a><0:05><0:15>
+            https://youtu.be/a\6\16
+            https://youtu.be/a\20\10
+            <https://youtu.be/a><5>
+            """);
+        Assert.Equal(new ClipRange?[] { null, new(5000, 15000), new(6000, 16000) }, scan.Sources.Select(source => source.Clip));
+        Assert.Equal(1, scan.DuplicateCount);
+        Assert.Equal([@"https://youtu.be/a\20\10", "<https://youtu.be/a><5>"], scan.LinesWithoutLinks);
+        Assert.Equal(2, scan.ClipErrors.Count);
+    }
+
+    [Theory]
     [InlineData("https://www.youtube.com/watch?v=a", "YouTube")]
     [InlineData("https://music.youtube.com/watch?v=a", "YouTube")]
     [InlineData("https://youtu.be/a", "YouTube")]

@@ -24,6 +24,7 @@ public sealed class QueueStoreTests : IDisposable
         completed.LastAudioSelection = new AudioSelection(AudioFormat.Mp3, AudioQuality.Kbps192, ClipRange.Create(5000, 12000),
             true, "music_offtopic", new AudioProcessing(true, -16, 2));
         var interrupted = Row("interrupted", "Downloading");
+        interrupted.Clip = ClipRange.Create(15000, null);
         interrupted.Progress = 42;
         var failed = Row("failed", "Failed");
         failed.Detail = "Safe error message";
@@ -42,6 +43,8 @@ public sealed class QueueStoreTests : IDisposable
         Assert.Equal("Completed", result.Tracks[0].State);
         Assert.Equal(100, result.Tracks[0].Progress);
         Assert.Equal("Ready", result.Tracks[1].State);
+        Assert.Equal(interrupted.Clip, result.Tracks[1].Clip);
+        Assert.Null(result.Tracks[0].Clip);
         Assert.Equal(0, result.Tracks[1].Progress);
         Assert.Equal("Failed", result.Tracks[2].State);
         Assert.Equal(failed.Detail, result.Tracks[2].Detail);

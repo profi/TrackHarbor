@@ -2,9 +2,14 @@ using System.Text.RegularExpressions;
 
 namespace MusicDownloader.Core;
 
+public sealed record SourceLink(string Url, ClipRange? Clip = null, string? ClipLine = null);
+
 /// <summary>The links found in pasted text, in paste order and without repeats.</summary>
-public sealed partial record LinkScan(IReadOnlyList<string> Links, int DuplicateCount, IReadOnlyList<string> LinesWithoutLinks)
+public sealed partial record LinkScan(IReadOnlyList<SourceLink> Sources, int DuplicateCount, IReadOnlyList<string> LinesWithoutLinks,
+    IReadOnlyList<string> ClipErrors)
 {
+    public IReadOnlyList<string> Links => Sources.Select(source => source.Url).ToArray();
+
     // Display names only. Sites missing here still download when yt-dlp supports them.
     private static readonly (string Host, string Name)[] Services =
     [
@@ -24,25 +29,48 @@ public sealed partial record LinkScan(IReadOnlyList<string> Links, int Duplicate
     {
         get
         {
-            if (Links.Count == 0) return "";
-            var services = Links.GroupBy(ServiceName)
+            if (Sources.Count == 0) return ClipErrors.Count == 0 ? "" : ClipErrors[0];
+            var services = Sources.GroupBy(source => ServiceName(source.Url))
                 .OrderByDescending(group => group.Count())
                 .Select(group => $"{group.Count()} {group.Key}");
-            var summary = $"{Count(Links.Count, "link")}: {string.Join(", ", services)}";
+            var summary = $"{Count(Sources.Count, "link")}: {string.Join(", ", services)}";
+            var clips = Sources.Count(source => source.Clip != null);
+            if (clips > 0) summary += $" · {Count(clips, "clip")}";
             if (DuplicateCount > 0) summary += $" · {Count(DuplicateCount, "duplicate")} ignored";
-            if (LinesWithoutLinks.Count > 0) summary += $" · {Count(LinesWithoutLinks.Count, "line")} without a link";
+            var withoutLinks = LinesWithoutLinks.Count - ClipErrors.Count;
+            if (withoutLinks > 0) summary += $" · {Count(withoutLinks, "line")} without a link";
+            if (ClipErrors.Count > 0) summary += $" · {ClipErrors[0]}";
             return summary;
         }
     }
 
     public static LinkScan Parse(string text)
     {
-        var links = new List<string>();
+        var links = new List<SourceLink>();
         var linesWithoutLinks = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var clipErrors = new List<string>();
+        var seen = new HashSet<(string Url, ClipRange? Clip)>();
         var duplicates = 0;
-        foreach (var line in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        for (var index = 0; index < lines.Length; index++)
         {
+            var line = lines[index].Trim();
+            if (line.Length == 0) continue;
+            try
+            {
+                if (ReadClipLine(line) is { } source)
+                {
+                    if (seen.Add((DuplicateKey(source.Url), source.Clip))) links.Add(source);
+                    else duplicates++;
+                    continue;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                linesWithoutLinks.Add(line);
+                clipErrors.Add($"Line {index + 1} has an invalid clip. {ex.Message}");
+                continue;
+            }
             var found = LinkPattern().Matches(line)
                 .Select(match => TrimSurroundingText(match.Value))
                 .Where(InboxStore.IsSourceUrl)
@@ -50,12 +78,42 @@ public sealed partial record LinkScan(IReadOnlyList<string> Links, int Duplicate
             if (found.Length == 0) linesWithoutLinks.Add(line);
             foreach (var link in found)
             {
-                if (seen.Add(DuplicateKey(link))) links.Add(link);
+                if (seen.Add((DuplicateKey(link), null))) links.Add(new(link));
                 else duplicates++;
             }
         }
-        return new(links, duplicates, linesWithoutLinks);
+        return new(links, duplicates, linesWithoutLinks, clipErrors);
     }
+
+    private static SourceLink? ReadClipLine(string line)
+    {
+        string[] fields;
+        if (BracketedClipStart().IsMatch(line))
+        {
+            var match = BracketedClip().Match(line);
+            fields = match.Success ? [match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value] : [];
+        }
+        else if (BackslashClipStart().IsMatch(line))
+        {
+            fields = line.Split('\\', StringSplitOptions.TrimEntries);
+        }
+        else return null;
+
+        if (fields.Length != 3 || !InboxStore.IsSourceUrl(fields[0]))
+            throw new ArgumentException(@"Use one clip per line in the form URL\start\end.");
+        var clip = ClipRange.FromText(fields[1], fields[2])
+            ?? throw new ArgumentException("Enter at least one clip time.");
+        return new(fields[0], clip, line);
+    }
+
+    [GeneratedRegex("""^\\?<https?://[^<>]+>\s*(?:\\\s*|<)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BracketedClipStart();
+
+    [GeneratedRegex("""^\\?<(https?://[^\s<>]+)>\s*\\?\s*<([^<>]*)>\s*\\?\s*<([^<>]*)>$""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BracketedClip();
+
+    [GeneratedRegex("""^https?://[^\s\\]+\s*\\(?!https?://)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BackslashClipStart();
 
     public static string ServiceName(string url)
     {

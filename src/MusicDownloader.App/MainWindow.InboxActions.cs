@@ -18,10 +18,10 @@ public partial class MainWindow
     private Task ProcessPaste(InputAction action) => Execute(async (engine, token) =>
     {
         var scan = ReadLinks();
-        await ProcessLinks(engine, token, scan.Links, action);
-        KeepUnusedLines(scan);
+        await ProcessLinks(engine, token, scan.Sources, action);
+        KeepUnusedLines(scan.LinesWithoutLinks);
         if (scan.LinesWithoutLinks.Count > 0)
-            Status.Text += $" Lines without a link are still in the paste field ({scan.LinesWithoutLinks.Count}).";
+            Status.Text += $" Unprocessed lines remain in the paste box ({scan.LinesWithoutLinks.Count}).";
     });
 
     private async void DownloadInbox_Click(object sender, RoutedEventArgs e) => await ProcessInbox(InputAction.Download);
@@ -49,31 +49,32 @@ public partial class MainWindow
     private Task ProcessInbox(InputAction action)
     {
         if (InboxGrid.SelectedItem is InboxCapture capture)
-            return Execute((engine, token) => ProcessLinks(engine, token, [capture.Url], action, fromInbox: true));
+            return Execute((engine, token) => ProcessLinks(engine, token, [new SourceLink(capture.Url)], action, fromInbox: true));
         InboxNotice.Text = "Select a saved link.";
         return Task.CompletedTask;
     }
 
-    private async Task ProcessLinks(YtDlpEngine engine, CancellationToken token, IReadOnlyList<string> urls,
+    private async Task ProcessLinks(YtDlpEngine engine, CancellationToken token, IReadOnlyList<SourceLink> sources,
         InputAction action, bool fromInbox = false)
     {
         var directDownloads = new List<Track>();
         var audio = action == InputAction.Download ? default : SelectedAudio;
         var previewedCollection = false;
         Track? failed = null;
-        foreach (var url in urls)
+        foreach (var source in sources)
         {
             token.ThrowIfCancellationRequested();
+            var url = source.Url;
             if (!InboxStore.IsSourceUrl(url))
             {
-                failed = AddPreviewFailure(url, "Enter an HTTP or HTTPS source URL.");
+                failed = AddPreviewFailure(source, "Enter an HTTP or HTTPS source URL.");
                 continue;
             }
 
             bool? scope = HasYouTubePlaylistAndTrack(new Uri(url)) ? ChoosePlaylistScope() : null;
             if (action == InputAction.Queue && scope != true)
             {
-                tracks.Add(new Track { Url = url, Title = "Resolving source title…" });
+                tracks.Add(new Track { Url = url, Title = "Resolving source title…", Clip = source.Clip });
                 continue;
             }
 
@@ -84,28 +85,29 @@ public partial class MainWindow
                 var isCollection = preview.IsCollection || scope == true;
                 if (preview.Tracks.Count == 0)
                 {
-                    failed = AddPreviewFailure(url, "This collection returned no tracks.");
+                    failed = AddPreviewFailure(source, "This collection returned no tracks.");
                     continue;
                 }
 
-                foreach (var stale in tracks.Where(row => row.Url == url && row.Title == "Preview failed").ToArray())
+                foreach (var stale in tracks.Where(row => row.Url == url && row.Clip == source.Clip && row.RequiresPreview).ToArray())
                     tracks.Remove(stale);
                 previewedCollection |= isCollection;
                 foreach (var row in preview.Tracks)
                 {
                     if (isCollection) row.Selected = false;
-                    MarkArchived(row, isCollection ? SelectedAudio : audio);
+                    row.Clip = source.Clip;
+                    MarkArchived(row, row.ApplyClip(isCollection ? SelectedAudio : audio));
                     tracks.Add(row);
                     if (!isCollection) directDownloads.Add(row);
                 }
             }
             catch (InvalidOperationException ex)
             {
-                failed = AddPreviewFailure(url, ex.Message);
+                failed = AddPreviewFailure(source, ex.Message);
             }
             catch (System.Text.Json.JsonException)
             {
-                failed = AddPreviewFailure(url, "Could not read the source preview. Try again or edit the link.");
+                failed = AddPreviewFailure(source, "Could not read the source preview. Try again or edit the link.");
             }
         }
 
@@ -125,15 +127,15 @@ public partial class MainWindow
             Status.Text = failed?.Detail ?? "Links are ready in the download queue.";
     }
 
-    private Track AddPreviewFailure(string url, string detail)
+    private Track AddPreviewFailure(SourceLink source, string detail)
     {
-        var existing = tracks.FirstOrDefault(row => row.Url == url && row.Title == "Preview failed");
+        var existing = tracks.FirstOrDefault(row => row.Url == source.Url && row.Clip == source.Clip && row.RequiresPreview);
         if (existing != null)
         {
             existing.Detail = detail;
             return existing;
         }
-        var row = new Track { Url = url, Title = "Preview failed", State = "Failed", Detail = detail, RequiresPreview = true };
+        var row = new Track { Url = source.Url, Clip = source.Clip, Title = "Preview failed", State = "Failed", Detail = detail, RequiresPreview = true };
         tracks.Add(row);
         return row;
     }

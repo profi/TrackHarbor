@@ -87,11 +87,12 @@ public sealed class QueueStore : IDisposable
 
     private sealed record SavedRow(string Url, string Id, string Extractor, string Group, bool IsCollection, bool RequiresPreview,
         bool Selected, string Title, string State, string Detail, string LocalPath, string[] AdditionalPaths, SavedAudio? LastAudio,
-        double? DurationSeconds = null, string? ThumbnailUrl = null)
+        double? DurationSeconds = null, string? ThumbnailUrl = null, long? ClipStartMs = null, long? ClipEndMs = null)
     {
         public static SavedRow From(Track t) => new(t.Url, t.Id, t.Extractor, t.Group, t.IsCollection, t.RequiresPreview,
             t.Selected, t.Title, t.State, t.Detail, t.LocalPath, t.AdditionalPaths.ToArray(),
-            t.LastAudioSelection is { } audio ? SavedAudio.From(audio) : null, t.DurationSeconds, t.ThumbnailUrl);
+            t.LastAudioSelection is { } audio ? SavedAudio.From(audio) : null, t.DurationSeconds, t.ThumbnailUrl,
+            t.Clip?.StartMs, t.Clip?.EndMs);
 
         public Track Restore()
         {
@@ -114,6 +115,7 @@ public sealed class QueueStore : IDisposable
             return new Track { Url = Url ?? "", Id = Id ?? "", Extractor = Extractor ?? "", Group = Group ?? "", IsCollection = IsCollection,
                 RequiresPreview = RequiresPreview || !validUrl, Selected = validUrl && Selected, Title = Title ?? "", State = state, Detail = detail,
                 LocalPath = path, AdditionalPaths = extras.ToList(), LastAudioSelection = LastAudio?.Restore(), DurationSeconds = DurationSeconds, ThumbnailUrl = ThumbnailUrl,
+                Clip = ClipStartMs is { } start ? ClipRange.Create(start, ClipEndMs) : null,
                 Progress = state is "Completed" or "Skipped" ? 100 : 0 };
         }
     }

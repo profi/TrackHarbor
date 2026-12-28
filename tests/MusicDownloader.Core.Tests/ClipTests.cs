@@ -108,6 +108,28 @@ public sealed class ClipTests : IDisposable
     }
 
     [Fact]
+    public async Task EachTrackUsesItsRangeAndUnconfiguredTracksUseTheQueueDefault()
+    {
+        var engine = new FakeEngine();
+        var queue = new DownloadQueue(engine);
+        var first = new Track { Clip = ClipRange.Create(5000, 15000) };
+        var second = new Track { Clip = ClipRange.Create(25000, null) };
+        var unconfigured = new Track();
+        var queueDefault = ClipRange.Create(0, 10000);
+        var options = new DownloadOptions(root, null, false, new(AudioFormat.M4a, Clip: queueDefault));
+        await queue.RunAsync([first, second, unconfigured], options, false, default);
+        Assert.Equal(new[] { first.Clip, second.Clip, queueDefault }, engine.Selections.Select(audio => audio.Clip));
+        Assert.All(engine.Selections, audio => Assert.Equal(AudioFormat.M4a, audio.Format));
+
+        await queue.RunAsync([first, second, unconfigured], options, false, default);
+        Assert.Equal(3, engine.Selections.Count);
+        first.Clip = ClipRange.Create(6000, 18000);
+        await queue.RunAsync([first, second, unconfigured], options, false, default);
+        Assert.Equal(4, engine.Selections.Count);
+        Assert.Equal(first.Clip, engine.Selections[^1].Clip);
+    }
+
+    [Fact]
     [Trait("Category", "Integration")]
     public async Task RealEngineSavesClipsWithoutConfusingThemWithTheFullTrack()
     {

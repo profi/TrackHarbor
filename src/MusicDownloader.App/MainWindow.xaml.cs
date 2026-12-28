@@ -13,6 +13,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Data.Sqlite;
 using MusicDownloader.Core;
+using DragDeltaEventArgs = System.Windows.Controls.Primitives.DragDeltaEventArgs;
 
 namespace MusicDownloader.App;
 
@@ -217,11 +218,11 @@ public partial class MainWindow : Window
     private LinkScan ReadLinks()
     {
         var scan = LinkScan.Parse(Links.Text);
-        if (scan.Links.Count == 0) throw new InvalidOperationException("Paste text with at least one HTTP or HTTPS link.");
+        if (scan.Sources.Count == 0)
+            throw new InvalidOperationException(scan.ClipErrors.FirstOrDefault() ?? "Paste text with at least one HTTP or HTTPS link.");
         return scan;
     }
-    // Lines without a link stay in the box, so a mistyped address is never silently lost.
-    private void KeepUnusedLines(LinkScan scan) => Links.Text = string.Join(Environment.NewLine, scan.LinesWithoutLinks);
+    private void KeepUnusedLines(IEnumerable<string> lines) => Links.Text = string.Join(Environment.NewLine, lines);
 
     private void Links_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -233,9 +234,11 @@ public partial class MainWindow : Window
     {
         var scan = LinkScan.Parse(Links.Text);
         InboxTab.IsSelected = true;
-        if (scan.Links.Count == 0)
+        var urls = scan.Sources.Where(source => source.Clip == null).Select(source => source.Url).ToArray();
+        var clipLines = scan.Sources.Select(source => source.ClipLine).OfType<string>().ToArray();
+        if (urls.Length == 0)
         {
-            InboxNotice.Text = "Paste one or more HTTP or HTTPS links to save.";
+            InboxNotice.Text = clipLines.Length > 0 ? "Use Add links to queue to keep pasted clip times." : "Paste one or more HTTP or HTTPS links to save.";
             return;
         }
 
@@ -243,7 +246,7 @@ public partial class MainWindow : Window
         try
         {
             var capturedAt = DateTimeOffset.UtcNow;
-            saved = inbox.Save(scan.Links.Select(url => new InboxCapture(Guid.NewGuid(), url, capturedAt)));
+            saved = inbox.Save(urls.Select(url => new InboxCapture(Guid.NewGuid(), url, capturedAt)));
         }
         catch (SqliteException)
         {
@@ -251,12 +254,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        KeepUnusedLines(scan);
+        KeepUnusedLines(scan.LinesWithoutLinks.Concat(clipLines));
         var message = saved == 1 ? "Saved 1 link." : $"Saved {saved} links.";
-        if (saved < scan.Links.Count)
-            message += $" {scan.Links.Count - saved} already in the inbox.";
+        if (saved < urls.Length)
+            message += $" {urls.Length - saved} already in the inbox.";
         if (scan.LinesWithoutLinks.Count > 0)
-            message += $" Lines without a link are still in the paste field ({scan.LinesWithoutLinks.Count}).";
+            message += $" Unprocessed lines remain in the paste box ({scan.LinesWithoutLinks.Count}).";
+        if (clipLines.Length > 0)
+            message += " Pasted clips are still in the paste box. Use Add links to queue to keep their times.";
         RefreshInbox(message);
     }
 
@@ -429,6 +434,34 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void MainLayout_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged)
+        {
+            const double heightReservedForOtherControls = 560;
+            Links.MaxHeight = Math.Max(Links.MinHeight, e.NewSize.Height - heightReservedForOtherControls);
+        }
+    }
+
+    private void LinksResizeGrip_DragDelta(object sender, DragDeltaEventArgs e)
+        => ResizeLinks(e.VerticalChange);
+
+    private void LinksResizeGrip_KeyDown(object sender, KeyEventArgs e)
+    {
+        const double resizeStep = 16;
+        if (e.Key == Key.Up)
+            ResizeLinks(-resizeStep);
+        else if (e.Key == Key.Down)
+            ResizeLinks(resizeStep);
+        else
+            return;
+
+        e.Handled = true;
+    }
+
+    private void ResizeLinks(double change)
+        => Links.Height = Math.Clamp(Links.ActualHeight + change, Links.MinHeight, Links.MaxHeight);
+
     private void Window_Drop(object sender, DragEventArgs e)
     {
         var text = e.Data.GetData(DataFormats.UnicodeText) as string ?? e.Data.GetData(DataFormats.Text) as string;
@@ -505,24 +538,6 @@ public partial class MainWindow : Window
         UpdateEmbedArtNote();
     }
 
-    private ClipRange? ReadClipRange()
-    {
-        var startText = ClipStart?.Text.Trim() ?? "";
-        var endText = ClipEnd?.Text.Trim() ?? "";
-        if (startText.Length == 0 && endText.Length == 0) return null;
-        long startMs = 0;
-        if (startText.Length > 0 && !ClipRange.TryParseTime(startText, out startMs))
-            throw new InvalidOperationException("Enter a valid clip start time (e.g. 1:05, 1:02:03, or 65.5).");
-        long? endMs = null;
-        if (endText.Length > 0)
-        {
-            if (!ClipRange.TryParseTime(endText, out var parsedEnd))
-                throw new InvalidOperationException("Enter a valid clip end time (e.g. 2:30, 1:05:00, or 150).");
-            endMs = parsedEnd;
-        }
-        return ClipRange.Create(startMs, endMs);
-    }
-
     private void AudioFormat_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (AudioQualityPanel != null)
@@ -578,9 +593,7 @@ public partial class MainWindow : Window
     });
     private async void Download_Click(object sender, RoutedEventArgs e) => await Execute((engine, token) =>
     {
-        var clip = ReadClipRange();
-        var audio = clip == null ? SelectedAudio : SelectedAudio with { Clip = clip };
-        return Download(engine, token, false, audio: audio);
+        return Download(engine, token, false, audio: SelectedAudio with { Clip = ReadDefaultClip() });
     });
     private async void Retry_Click(object sender, RoutedEventArgs e) => await Execute((engine, token) => Download(engine, token, true));
     private async void Expand_Click(object sender, RoutedEventArgs e)
@@ -594,7 +607,8 @@ public partial class MainWindow : Window
             foreach (var entry in entries)
             {
                 entry.Selected = false;
-                MarkArchived(entry, SelectedAudio);
+                entry.Clip = track.Clip;
+                MarkArchived(entry, entry.ApplyClip(SelectedAudio));
                 tracks.Insert(index++, entry);
             }
             Status.Text = "Collection expanded in source order. Select the tracks you want.";
@@ -639,7 +653,8 @@ public partial class MainWindow : Window
         try
         {
             var engine = new YtDlpEngine(settings, storage);
-            var options = new DownloadOptions(settings.Destination, Filename.Text.Trim(), settings.UseArchive, SelectedAudio, settings.EmbedCoverArt, settings.LyricsMode, settings.LyricsLanguages);
+            var audio = SelectedAudio with { Clip = track.Clip ?? ReadDefaultClip() };
+            var options = new DownloadOptions(settings.Destination, Filename.Text.Trim(), settings.UseArchive, audio, settings.EmbedCoverArt, settings.LyricsMode, settings.LyricsLanguages);
             var command = engine.PreviewCommand(track, options);
             Clipboard.SetText(command);
             Status.Text = "Copied redacted yt-dlp command to the clipboard.";
@@ -647,6 +662,10 @@ public partial class MainWindow : Window
         catch (System.Runtime.InteropServices.ExternalException)
         {
             Status.Text = "The clipboard is busy. Try copying again.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            Status.Text = ex.Message;
         }
     }
     private void CopyDetails(Track? track)
@@ -686,7 +705,7 @@ public partial class MainWindow : Window
         if (TracksGrid.SelectedItem is not Track track || track.IsCollection || string.IsNullOrWhiteSpace(track.Id)) { Status.Text = "Choose a resolved track first. Download or preview it to establish its source ID."; return; }
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Audio files|*.mp3;*.flac;*.m4a;*.wav;*.ogg;*.opus;*.aac|All files|*.*", Title = "Choose the existing local file for this track" };
         if (dialog.ShowDialog(this) != true) return;
-        var audio = track.LastAudioSelection ?? SelectedAudio;
+        var audio = track.LastAudioSelection ?? track.ApplyClip(SelectedAudio);
         if (!audio.MatchesFile(dialog.FileName))
         {
             Status.Text = $"Choose a file in {audio.Format.ToString().ToUpperInvariant()} format for this audio version.";

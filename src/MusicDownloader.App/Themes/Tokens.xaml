@@ -95,7 +95,8 @@
     <sys:Double x:Key="DividerHeight">20</sys:Double>
     <sys:Double x:Key="LogoSize">32</sys:Double>
     <sys:Double x:Key="LogoStroke">2.4</sys:Double>
-    <sys:Double x:Key="LinksHeight">56</sys:Double>
+    <sys:Double x:Key="LinksHeight">120</sys:Double>
+    <sys:Double x:Key="LinksMinHeight">80</sys:Double>
     <sys:Double x:Key="MenuMaxHeight">320</sys:Double>
     <sys:Double x:Key="ToolTipMaxWidth">420</sys:Double>
     <sys:Double x:Key="SettingsIconColumn">32</sys:Double>

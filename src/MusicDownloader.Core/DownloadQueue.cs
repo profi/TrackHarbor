@@ -5,7 +5,7 @@ public sealed class DownloadQueue(IDownloadEngine engine, IDownloadHistory? hist
     public async Task RunAsync(IEnumerable<Track> tracks, DownloadOptions options, bool retryOnly, CancellationToken token, int maxConcurrency = 1)
     {
         var jobs = tracks.Where(t => t.Selected && !t.IsCollection && !t.RequiresPreview &&
-            (retryOnly ? t.State == "Failed" : CanDownload(t, options.Audio))).ToList();
+            (retryOnly ? t.State == "Failed" : CanDownload(t, t.ApplyClip(options.Audio)))).ToList();
         var limit = Math.Clamp(maxConcurrency, 1, 4);
         if (limit == 1)
         {
@@ -52,8 +52,8 @@ public sealed class DownloadQueue(IDownloadEngine engine, IDownloadHistory? hist
         track.Detail = "";
         track.LocalPath = "";
         track.AdditionalPaths = [];
-        var jobOptions = retryOnly && track.LastAudioSelection is { } previous
-            ? options with { Audio = previous } : options;
+        var audio = retryOnly && track.LastAudioSelection is { } previous ? previous : track.ApplyClip(options.Audio);
+        var jobOptions = options with { Audio = audio };
         track.LastAudioSelection = jobOptions.Audio;
         try
         {

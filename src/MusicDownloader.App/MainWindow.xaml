@@ -12,6 +12,8 @@
         Closing="Window_Closing">
     <Window.Resources>
         <ContextMenu x:Key="TrackDetailsMenu">
+            <MenuItem Header="Set clip range…" local:Ui.Icon="&#xE823;" Click="EditTrackClip_Click"
+                      IsEnabled="{Binding PlacementTarget.Item.CanSetClip, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
             <MenuItem Header="Copy details" local:Ui.Icon="&#xE8C8;" Click="CopyRowDetails_Click"/>
             <MenuItem Header="Copy yt-dlp command" local:Ui.Icon="&#xE756;" Click="CopyCommand_Click"/>
             <Separator/>
@@ -23,7 +25,7 @@
         </ContextMenu>
     </Window.Resources>
 
-    <Grid Margin="{StaticResource WindowInset}">
+    <Grid Margin="{StaticResource WindowInset}" SizeChanged="MainLayout_SizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -64,9 +66,30 @@
             </ContentControl.Style>
             <StackPanel>
                 <StackPanel x:Name="InputPanel">
-                    <TextBox x:Name="Links" Height="{StaticResource LinksHeight}" Padding="{StaticResource FieldInsetMultiline}" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                    <TextBox x:Name="Links" Height="{StaticResource LinksHeight}" MinHeight="{StaticResource LinksMinHeight}"
+                             Padding="{StaticResource FieldInsetMultiline}" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
                              AutomationProperties.Name="Source links or search query" TextChanged="Links_TextChanged"
-                             local:Ui.Placeholder="Paste or drop links or text that contains links, or type a search"/>
+                             local:Ui.Placeholder="Paste links or type a search. For clips, use URL\start\end, one per line."/>
+                    <Thumb x:Name="LinksResizeGrip" Width="72" Height="16" HorizontalAlignment="Center" Cursor="SizeNS" Focusable="True"
+                           DragDelta="LinksResizeGrip_DragDelta" KeyDown="LinksResizeGrip_KeyDown"
+                           AutomationProperties.Name="Resize paste box" ToolTip="Drag or use the Up and Down arrow keys to resize the paste box.">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Grid Background="Transparent">
+                                    <Border x:Name="Grip" Width="36" Height="4" CornerRadius="{StaticResource RadiusBar}"
+                                            Background="{DynamicResource ScrollThumbBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Grip" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Grip" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
                     <TextBlock x:Name="LinkSummary" Style="{StaticResource SecondaryText}" Margin="{StaticResource GapTopSm}" TextWrapping="Wrap" Visibility="Collapsed"
                                AutomationProperties.LiveSetting="Polite"/>
                     <DockPanel Margin="{StaticResource GapTopMd}">
@@ -186,6 +209,14 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Clip range" Width="136" IsReadOnly="True" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding ClipDisplay}" IsEnabled="{Binding CanSetClip}" Click="EditTrackClip_Click"
+                                                    Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" ToolTip="Set start and end times for this track"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Source or group" Binding="{Binding Group}" Width="2*" MinWidth="{StaticResource ColumnMin}" IsReadOnly="True" ElementStyle="{StaticResource CellTextSecondary}" CanUserSort="False"/>
                                 <DataGridTextColumn Header="Length" Binding="{Binding LengthDisplay}" SortMemberPath="DurationSeconds" Width="{StaticResource ColumnShort}" IsReadOnly="True" ElementStyle="{StaticResource CellTextSecondary}"/>
                                 <DataGridTemplateColumn Header="State" Width="{StaticResource ColumnState}" IsReadOnly="True" CellTemplate="{StaticResource StatusPill}" CanUserSort="False"/>
@@ -255,11 +286,11 @@
                                 </StackPanel>
                                 <StackPanel Margin="{StaticResource GapRightSm}" Width="{StaticResource FieldWidthXs}">
                                     <Label Content="Start" Target="{Binding ElementName=ClipStart}"/>
-                                    <TextBox x:Name="ClipStart" local:Ui.Placeholder="0:00" ToolTip="Optional clip start time: 1:05, 1:02:03, or 65.5."/>
+                                    <TextBox x:Name="ClipStart" local:Ui.Placeholder="0:00" ToolTip="Default clip start for tracks without their own range. Examples: 1:05, 1:02:03, or 65.5."/>
                                 </StackPanel>
                                 <StackPanel Margin="{StaticResource GapRightLg}" Width="{StaticResource FieldWidthXs}">
                                     <Label Content="End" Target="{Binding ElementName=ClipEnd}"/>
-                                    <TextBox x:Name="ClipEnd" local:Ui.Placeholder="End" ToolTip="Optional clip end time: 2:30, 1:05:00, or 150."/>
+                                    <TextBox x:Name="ClipEnd" local:Ui.Placeholder="End" ToolTip="Default clip end for tracks without their own range. Examples: 2:30, 1:05:00, or 150."/>
                                 </StackPanel>
                                 <StackPanel VerticalAlignment="Center" Margin="{StaticResource GapRightMd}">
                                     <CheckBox x:Name="EmbedArtCheck" Content="Cover art" IsChecked="True" Checked="EmbedArt_Changed" Unchecked="EmbedArt_Changed" Margin="{StaticResource GapBottomSm}" ToolTip="Adds the source thumbnail to MP3, M4A and FLAC files."/>
