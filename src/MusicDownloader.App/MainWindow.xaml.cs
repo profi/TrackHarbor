@@ -203,13 +203,20 @@ public partial class MainWindow : Window
         var match = picker.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag as string == tag);
         if (match != null) picker.SelectedItem = match;
     }
-    private async Task Execute(Func<YtDlpEngine, CancellationToken, Task> action)
+    private async Task Execute(Func<YtDlpEngine, CancellationToken, Task> action, bool requiresFfmpeg = true)
     {
         if (operation != null) return;
         operation = new();
         InputPanel.IsEnabled = OptionsPanel.IsEnabled = QueueActions.IsEnabled = SettingsPanel.IsEnabled = TracksGrid.IsEnabled = false;
         CancelButton.IsEnabled = true;
-        try { await StopWatchCheckAsync(); SaveSettings(); var engine = new YtDlpEngine(settings, storage); engine.Validate(); await action(engine, operation.Token); }
+        try
+        {
+            await StopWatchCheckAsync();
+            SaveSettings();
+            var engine = new YtDlpEngine(settings, storage);
+            if (requiresFfmpeg) engine.Validate();
+            await action(engine, operation.Token);
+        }
         catch (OperationCanceledException) { Status.Text = "Cancelled. Queued items remain ready; partial downloads can resume."; }
         catch (InvalidOperationException ex) { Status.Text = ex.Message; }
         catch (Exception) { Status.Text = "Operation failed. Check tool paths, destination permissions, and source availability."; }
@@ -554,16 +561,16 @@ public partial class MainWindow : Window
             EmbedArtNote.Visibility = EmbedArtCheck.IsChecked == true && SelectedAudio.Format == AudioFormat.Wav ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async Task Download(YtDlpEngine engine, CancellationToken token, bool retry, IReadOnlyList<Track>? scope = null, AudioSelection? audio = null)
+    private async Task Download(YtDlpEngine engine, CancellationToken token, bool retry, IReadOnlyList<Track>? scope = null, AudioSelection? audio = null, bool includeUnchecked = false)
     {
         TracksGrid.CommitEdit();
         var rows = scope ?? tracks.ToList();
-        var selected = rows.Count(t => t.Selected && !t.IsCollection);
+        var selected = rows.Count(t => (t.Selected || includeUnchecked) && !t.IsCollection);
         if (Filename.Text.Trim().Length > 0 && selected != 1)
             throw new InvalidOperationException("An optional filename requires exactly one selected track.");
         Status.Text = "Working through the selected queue…";
         var effectiveAudio = audio ?? SelectedAudio;
-        await new DownloadQueue(engine, history).RunAsync(rows, new(settings.Destination, Filename.Text.Trim(), settings.UseArchive, effectiveAudio, settings.EmbedCoverArt, settings.LyricsMode, settings.LyricsLanguages), retry, token, settings.MaxConcurrentDownloads);
+        await new DownloadQueue(engine, history).RunAsync(rows, new(settings.Destination, Filename.Text.Trim(), settings.UseArchive, effectiveAudio, settings.EmbedCoverArt, settings.LyricsMode, settings.LyricsLanguages), retry, token, settings.MaxConcurrentDownloads, includeUnchecked);
         RefreshHistory();
         Status.Text = $"Run finished: {rows.Count(t => t.State == "Completed")} completed, {rows.Count(t => t.State == "Skipped")} skipped, {rows.Count(t => t.State == "Failed")} failed, {rows.Count(t => t.State == "Missing file")} missing. " + (Preset.SelectedItem is DownloadPreset { Id: DownloadPreset.MixxxId } ? "Export .m3u8 to finish your Mixxx playlist." : "");
     }
@@ -577,25 +584,22 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("Enter a search query in the input box.");
         Status.Text = $"Searching {settings.SearchProvider}…";
         var results = await engine.SearchAsync(query, settings.SearchProvider, settings.SearchLimit, token);
-        if (results.Count == 0)
-        {
-            Status.Text = "No search results found.";
-            return;
-        }
-        var audio = SelectedAudio;
-        foreach (var row in results)
-        {
-            MarkArchived(row, audio);
-            tracks.Add(row);
-        }
-        QueueTab.IsSelected = true;
-        Status.Text = $"Found {results.Count} results. Select the tracks you want, then click Download selected.";
-    });
+        ShowSearchResults(query, settings.SearchProvider, results);
+        Status.Text = results.Count == 0 ? $"No results found for {query}." : $"Found {results.Count} results for {query}.";
+    }, requiresFfmpeg: false);
     private async void Download_Click(object sender, RoutedEventArgs e) => await Execute((engine, token) =>
     {
         return Download(engine, token, false, audio: SelectedAudio with { Clip = ReadDefaultClip() });
     });
     private async void Retry_Click(object sender, RoutedEventArgs e) => await Execute((engine, token) => Download(engine, token, true));
+    private async void DownloadTrack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: DataGridRow { Item: Track { CanSetClip: true } track } } })
+            return;
+
+        await Execute((engine, token) => Download(engine, token, false, [track],
+            SelectedAudio with { Clip = track.Clip ?? ReadDefaultClip() }, includeUnchecked: true));
+    }
     private async void Expand_Click(object sender, RoutedEventArgs e)
     {
         if (TracksGrid.SelectedItem is not Track track || !track.IsCollection) { Status.Text = "Choose a collection row to expand."; return; }

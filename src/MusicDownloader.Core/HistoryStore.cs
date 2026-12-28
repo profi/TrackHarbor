@@ -9,7 +9,9 @@ public sealed record HistoryEntry(long Id, string Title, string Url, string Serv
     LyricsMode LyricsMode, string LyricsLanguages)
 {
     public bool FileExists => File.Exists(Path);
-    public bool CanDownloadAgain => !FileExists && Audio.HasValue && InboxStore.IsSourceUrl(Url);
+    public bool FolderExists => Directory.Exists(System.IO.Path.GetDirectoryName(Path));
+    public bool HasSourceLink => InboxStore.IsSourceUrl(Url);
+    public bool CanDownloadAgain => Audio.HasValue && HasSourceLink;
     public DownloadOptions? RedownloadOptions()
     {
         if (!CanDownloadAgain || Audio is not { } audio) return null;
@@ -61,18 +63,31 @@ public sealed class HistoryStore(Storage storage) : IDownloadHistory
                 reader.IsDBNull(8) ? null : reader.GetString(8), reader.IsDBNull(9) ? null : reader.GetString(9),
                 reader.GetBoolean(10), (LyricsMode)reader.GetInt32(11), reader.GetString(12));
             if (search.Length == 0 || row.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                row.Service.Contains(search, StringComparison.OrdinalIgnoreCase)) rows.Add(row);
+                row.Service.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                row.Url.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                System.IO.Path.GetFileName(row.Path).Contains(search, StringComparison.OrdinalIgnoreCase)) rows.Add(row);
         }
         return rows;
     }
 
-    public bool Remove(long id)
+    public bool Remove(long id) => Remove([id]) != 0;
+
+    public int Remove(IEnumerable<long> ids)
     {
         using var connection = Open();
+        using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "DELETE FROM downloads WHERE id=$id";
-        command.Parameters.AddWithValue("$id", id);
-        return command.ExecuteNonQuery() != 0;
+        var id = command.Parameters.AddWithValue("$id", 0L);
+        var removed = 0;
+        foreach (var value in ids)
+        {
+            id.Value = value;
+            removed += command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return removed;
     }
 
     private SqliteConnection Open(IReadOnlyCollection<string>? currentOutputs = null)

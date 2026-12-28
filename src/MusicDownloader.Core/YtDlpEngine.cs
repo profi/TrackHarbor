@@ -11,10 +11,15 @@ public sealed class YtDlpEngine(AppSettings settings, Storage storage) : IDownlo
 {
     public void Validate()
     {
-        if (!Path.IsPathFullyQualified(settings.EnginePath) || !File.Exists(settings.EnginePath)) throw new InvalidOperationException("Choose an existing yt-dlp executable in Settings.");
+        ValidateEnginePath();
         if (!Path.IsPathFullyQualified(settings.FfmpegPath)) throw new InvalidOperationException("Choose an absolute FFmpeg folder in Settings.");
         foreach (var tool in new[] { "ffmpeg.exe", "ffprobe.exe" })
             if (!File.Exists(Path.Combine(settings.FfmpegPath, tool))) throw new InvalidOperationException($"Cannot find {tool} in the FFmpeg directory.");
+    }
+    private void ValidateEnginePath()
+    {
+        if (!Path.IsPathFullyQualified(settings.EnginePath) || !File.Exists(settings.EnginePath))
+            throw new InvalidOperationException("Choose an existing yt-dlp executable in Settings.");
     }
     private string? engineVersion;
     public async Task<string> VersionAsync(CancellationToken token)
@@ -60,12 +65,13 @@ public sealed class YtDlpEngine(AppSettings settings, Storage storage) : IDownlo
 
     public async Task<IReadOnlyList<Track>> SearchAsync(string query, SearchProvider provider, int limit, CancellationToken token)
     {
+        ValidateEnginePath();
         var target = BuildSearchTarget(query, provider, limit);
         var args = new List<string> { "--ignore-config", "--no-cache-dir", "--flat-playlist", "--dump-single-json", "--skip-download", "--", target };
-        var result = await RunSourceAsync(args, null, token);
-        if (result.ExitCode != 0 && string.IsNullOrWhiteSpace(result.Output))
+        var result = await RunSourceAsync(args, null, token, includeFfmpeg: false);
+        if (result.ExitCode != 0)
             throw new InvalidOperationException(FailureMessage("Search", result.ExitCode, result.Error));
-        using var json = JsonDocument.Parse(result.Output);
+        using var json = ParseSearchResponse(result.Output);
         var root = json.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException(FailureMessage("Search", result.ExitCode, result.Error));
@@ -81,6 +87,12 @@ public sealed class YtDlpEngine(AppSettings settings, Storage storage) : IDownlo
                 return track;
             })
             .ToList();
+    }
+
+    private static JsonDocument ParseSearchResponse(string response)
+    {
+        try { return JsonDocument.Parse(response); }
+        catch (JsonException ex) { throw new InvalidOperationException("The search provider returned an unreadable response. Try again or switch providers.", ex); }
     }
 
     public async Task<(bool IsCollection, IReadOnlyList<Track> Tracks)> InspectSourceAsync(
@@ -535,12 +547,12 @@ public sealed class YtDlpEngine(AppSettings settings, Storage storage) : IDownlo
     }
 
     private async Task<(int ExitCode, string Output, string Error)> RunSourceAsync(
-        IReadOnlyList<string> args, Action<string>? onLine, CancellationToken token)
+        IReadOnlyList<string> args, Action<string>? onLine, CancellationToken token, bool includeFfmpeg = true)
     {
         if (!AuthOptions.TryBuildArgs(settings.AuthMode, settings.CookieBrowser, settings.CookieFilePath, out var authArgs, out var authError))
             throw new InvalidOperationException(authError!);
         var version = await VersionAsync(token);
-        var toolArgs = new[] { "--ffmpeg-location", settings.FfmpegPath };
+        string[] toolArgs = includeFfmpeg ? ["--ffmpeg-location", settings.FfmpegPath] : [];
         // Older releases reject this option. New releases can use Node on PATH alongside default Deno support.
         if (string.CompareOrdinal(version, "2025.11.12") >= 0)
             toolArgs = string.IsNullOrWhiteSpace(settings.JavaScriptRuntimePath)

@@ -1,17 +1,29 @@
+<img src="docs/trackharbor.png" alt="" width="64" height="64">
+
 # TrackHarbor
 
-A free, local Windows desktop application for organizing links, selecting tracks, and saving media you are authorized to download. No account, cloud service, or telemetry is required. TrackHarbor is MIT licensed; external tools retain their own licenses (see THIRD_PARTY_NOTICES.md).
+TrackHarbor is a Windows desktop app for collecting media links, choosing tracks from playlists, and saving audio, video, or just the section you need. It keeps your queue, inbox, and download history on your computer.
+
+[Windows releases](https://github.com/profi/TrackHarbor/releases) · [Report an issue](https://github.com/profi/TrackHarbor/issues) · [MIT license](LICENSE)
+
+## What you can do
+
+- **Find tracks.** Search YouTube or SoundCloud. Each search opens a closable results tab with cover art, selection checkboxes, and a right-click menu.
+- **Build a queue.** Paste several links at once or preview a playlist before choosing tracks. The queue is restored when you reopen the app.
+- **Save a clip.** Set start and end times per track or paste a timed link. Save audio as MP3, M4A, FLAC, WAV, or the best available source audio. Video output supports MP4 and MKV.
+- **Organize downloads.** Filter your history, queue or redownload several tracks, save destination presets, and export an M3U8 playlist for Mixxx.
+- **Collect links for later.** Save links in the Inbox, optionally send them from Chrome, and check watched playlists for new tracks.
 
 ## Getting started
 
-1. Extract the Windows x64 portable ZIP into a folder you can write to. Run TrackHarbor.exe. The self-contained edition includes the .NET runtime.
+1. Get the Windows x64 portable ZIP from [Releases](https://github.com/profi/TrackHarbor/releases) when available. Extract the entire ZIP into a folder you can write to and open `TrackHarbor.exe`. The portable build includes the .NET Desktop Runtime.
 2. Open Settings → Tools. Existing working yt-dlp and FFmpeg paths are detected, as is Deno or a supported Node runtime. If missing, select Install for each tool, review the version, source and size, and confirm. No tool is installed automatically.
 3. Choose a destination and paste links to media you have permission to download. Select Download MP3 or Preview and select for collections.
-4. For builds from source, the existing Run TrackHarbor.cmd launcher opens dist/TrackHarbor/TrackHarbor.exe.
 
-External executables are fetched from their publishers, checksum-verified, and installed in versioned folders under %LOCALAPPDATA%/MusicDownloader/tools. An installation failure does not overwrite a working version. A manually installed tool can be selected instead.
+TrackHarbor requires no account and sends no telemetry. Searches and downloads contact their provider. Optional tool installers fetch executables from their publishers, verify checksums, and install side by side under `%LOCALAPPDATA%/MusicDownloader/tools`. See [tool sources and advisories](docs/tool-sources.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 The application does not bypass DRM. Only download media you own, have permission to download, or that is otherwise lawfully available for downloading.
+
 ## Daily workflow
 
 To collect links for later, paste them and click **Save to inbox**. The **Inbox** tab keeps links in paste order across restarts, even when yt-dlp and FFmpeg are unavailable. Use **Copy link** to paste a saved URL back into the download field, or **Remove selected link** when you're done with it. The local database is `%LOCALAPPDATA%/MusicDownloader/inbox.db`.
@@ -21,8 +33,9 @@ To collect links for later, paste them and click **Save to inbox**. The **Inbox*
 3. Choose the **Downloads** or **Mixxx / Kizomba Party** folder preset and adjust the destination. Beside **Download selected**, pick MP3, Best available audio, M4A, FLAC, or WAV. MP3 and M4A offer best quality or a target bitrate for conversions. The **Download MP3** shortcuts in the paste area and Inbox always use MP3 at best quality. An optional basename is available for exactly one selected track. Default names use the source title plus source ID, with a suffix for best available audio or a target bitrate.
 4. Each selected track is isolated: one error does not stop the others. **Retry failed** retries only selected failed rows. **Cancel** terminates yt-dlp and its FFmpeg children; remaining rows stay ready. A later attempt can resume partial downloads.
 
-Set a track's **Clip range** in the queue or paste one clip per line, such as `https://example.com/track\1:05\1:35`. **Download MP3** uses the pasted times, and **Add links to queue** saves the ranges for later. Enter times in seconds, `m:ss` or `h:mm:ss`. Leave the start blank to begin at zero, or leave the end blank to continue to the end. A row range overrides the queue defaults.
 5. Use **Export .m3u8** after the queue finishes. The UTF-8 playlist uses selected row order and verified absolute paths; failed, cancelled, missing and unresolved entries are omitted and counted. Open the playlist in Mixxx; the app does not modify Mixxx's database.
+
+Set a track's **Clip range** in the queue or paste one clip per line, such as `https://example.com/track\1:05\1:35`. **Download MP3** uses the pasted times, and **Add links to queue** saves the ranges for later. Enter times in seconds, `m:ss` or `h:mm:ss`. Leave the start blank to begin at zero, or leave the end blank to continue to the end. A row range overrides the queue defaults.
 
 Keep archive skipping enabled to skip audio versions already downloaded. Different formats and bitrate choices have separate archive entries, so you can select another format and download the same track again. Existing archive entries still apply to MP3 at best quality. An archived version with a missing local file is marked **Missing file**. Use **Locate existing file…** in the queue's **More** (…) menu or disable archive skipping to download it again. The archive alone cannot recover old filenames.
 
@@ -51,7 +64,7 @@ The helper can save links while TrackHarbor is closed. TrackHarbor checks for ar
 
 Open **Settings** to see the application version (the first public beta candidate is v0.5.0-beta.1) and expand **Tools** to change the yt-dlp executable, FFmpeg directory or archive setting. Both `ffmpeg.exe` and `ffprobe.exe` are required. Settings, source-ID-to-path history and yt-dlp's archive remain in `%LOCALAPPDATA%/MusicDownloader` to preserve existing data after the TrackHarbor rename. Queue rows persist in `queue.json` and are restored without automatically starting jobs. Interrupted rows become Ready again; a missing output is marked Missing file. A second window cannot overwrite the saved queue.
 
-The **History** tab stores completed downloads in a separate SQLite database, `download-history.db`. Search by title or source, open existing files or folders, copy the source link, or remove a history row without deleting the file or changing archive skipping. Missing files with a known source and saved audio selection can be downloaded again; archive bypass applies only to that job. Older path-only history is imported once without inventing links or dates.
+The **History** tab stores completed downloads in `download-history.db`. Filter by title, service, source link, or filename. Check one or more tracks to add them to the queue, copy their links, download them again, or remove entries. History removal leaves downloaded files on disk. **Download again** can restore a missing file with its saved format and clip range. When the original file still exists, choose a different folder for the new copy. Older path-only entries can still open their files or folders.
 
 Within a single paste, duplicate matching ignores hostname case, `utm_*` tracking parameters on known YouTube, SoundCloud and Spotify hosts, and YouTube's `si` parameter. Standard YouTube watch links and short links with matching IDs and remaining parameters are treated as equivalent. The first original URL is retained verbatim. Playlist IDs, indexes, timestamps, fragments, path case, unknown query parameters and unknown hosts remain distinct; the comparison does not change existing inbox or archive keys.
 
@@ -69,7 +82,7 @@ Install the .NET 10 SDK. Run:
 dotnet build MusicDownloader.sln -c Release
 dotnet test tests/MusicDownloader.Core.Tests/MusicDownloader.Core.Tests.csproj -c Release --filter "Category!=Integration"
 node --test tests/chrome-worker.test.cjs
-powershell -NoProfile -File scripts/Publish-TrackHarbor.ps1 -SelfContained -PortableZip
+pwsh -NoProfile -File scripts/Publish-TrackHarbor.ps1 -SelfContained -PortableZip
 ~~~
 
 The optional WPF smoke executable checks window initialization, persisted queue, filtering, presets, history tab and close flushing using an isolated profile (no existing user data). Set TRACKHARBOR_DATA_ROOT to a new empty absolute test directory, then run `dotnet run --project tests/TrackHarbor.App.Smoke -c Release`. Do not register the browser host from a test profile.
@@ -81,8 +94,6 @@ For real-engine integration tests, configure TRACKHARBOR_TEST_YTDLP and TRACKHAR
 - `MusicDownloader.Core`: process adapter, metadata preview, ordered queue, source history and playlist export, with no WPF dependency.
 - `MusicDownloader.Core.Tests`: queue continuation, cancellation, retry isolation, safe errors, archive/path independence, playlist ordering and real engine integration.
 
-## Current limits / next phases
+## Compatibility and limitations
 
-Video (MP4/MKV), clip time ranges, chapter splitting, source-provided lyrics/subtitles, browser or file cookie authentication, cover art, command preview, audio processing, concurrent downloads, queue restoration and searchable download history are implemented. Availability depends on source metadata, extractor support and configured tools. Long-recording clip accuracy passed a local 65-minute fixture; live-provider verification is pending. Manual tag/artwork editing and arbitrary custom engine arguments remain future work. Only an explicit source `is_preview` signal is shown; duration is not used to infer completeness. TrackHarbor does not bypass DRM. Use it only for media you are authorized to download.
-
-Flat collection previews are efficient where the extractor supports them; full metadata is loaded for each selected download. Very large collections are not paged in the UI. Source availability depends on the selected engine version. The installed 2025.09.05 extractors were enumerated, but SoundCloud/YouTube acceptance examples still need validation with actual source URLs. No claim of live-site compatibility is made from extractor listing alone.
+Supported links, metadata, and available formats depend on the source and your yt-dlp version. Long-recording clip accuracy has been verified with a local 65-minute test fixture. Live-provider clip verification is pending. For a download problem, [open an issue](https://github.com/profi/TrackHarbor/issues) with the TrackHarbor version, provider, and the error shown in the app.

@@ -52,8 +52,8 @@ public sealed class HistoryStoreTests : IDisposable
         Assert.Equal("YouTube", row.Service);
         Assert.Equal(firstAudio, row.Audio);
         Assert.Equal(when, row.CompletedAt);
-        Assert.False(row.CanDownloadAgain);
-        Assert.Null(row.RedownloadOptions());
+        Assert.True(row.CanDownloadAgain);
+        Assert.NotNull(row.RedownloadOptions());
         File.Delete(firstPath);
         Assert.True(row.CanDownloadAgain);
         var retry = Assert.IsType<DownloadOptions>(row.RedownloadOptions());

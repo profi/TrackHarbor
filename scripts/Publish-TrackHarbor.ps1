@@ -51,6 +51,7 @@ foreach ($file in @('README.md','LICENSE','THIRD_PARTY_NOTICES.md')) {
 }
 New-Item -ItemType Directory -Path (Join-Path $output 'docs') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'docs/tool-sources.md') -Destination (Join-Path $output 'docs')
+Copy-Item -LiteralPath (Join-Path $repo 'docs/trackharbor.png') -Destination (Join-Path $output 'docs')
 
 $licenseDirectory = Join-Path $output 'licenses'
 New-Item -ItemType Directory -Path $licenseDirectory -Force | Out-Null

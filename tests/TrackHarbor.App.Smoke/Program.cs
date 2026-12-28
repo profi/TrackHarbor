@@ -58,6 +58,7 @@ internal static partial class Program
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.InitializeComponent();
         var window = new MainWindow();
+        Check(window.Icon is System.Windows.Media.Imaging.BitmapSource, "main window loads the TrackHarbor icon");
         var grid = Control<DataGrid>(window, "TracksGrid");
         var rows = grid.ItemsSource.Cast<Track>().ToArray();
         Check(rows.Length == 3 && rows[0].Title == "Alpha" && rows[1].Title == "Bravo", "queue restored in order");
@@ -89,6 +90,18 @@ internal static partial class Program
         Check(Control<TabItem>(window, "HistoryTab") != null, "history tab instantiated");
         var historyGrid = Control<DataGrid>(window, "HistoryGrid");
         var historyFilter = Control<TextBox>(window, "HistoryFilter");
+        Control<Button>(window, "HistorySelectAll").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(historyGrid.SelectedItems.Count == 2 && Control<Button>(window, "HistoryAddToQueue").IsEnabled &&
+              !Control<Button>(window, "HistoryOpenFile").IsEnabled, "History supports selecting multiple tracks for batch actions");
+        Control<Button>(window, "HistorySelectNone").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(historyGrid.SelectedItems.Count == 0, "History Select none clears all checks");
+        historyFilter.Text = "history-two";
+        Check(historyGrid.Items.Cast<HistoryEntry>().Single().Title == "Missing record", "History search matches source URLs");
+        historyFilter.Text = "missing-history.mp3";
+        Check(historyGrid.Items.Cast<HistoryEntry>().Single().Title == "Missing record", "History search matches filenames");
+        historyFilter.Text = "no-such-history-track";
+        Check(historyGrid.Items.Count == 0 && Control<TextBlock>(window, "HistoryNotice").Text.Contains("No history matches"),
+            "History search reports an empty result");
         historyFilter.Text = "Missing";
         var missingHistory = historyGrid.ItemsSource.Cast<HistoryEntry>().Single();
         historyGrid.SelectedItem = missingHistory;
@@ -97,6 +110,7 @@ internal static partial class Program
         historyFilter.Text = "Existing";
         var existingHistory = historyGrid.ItemsSource.Cast<HistoryEntry>().Single();
         historyGrid.SelectedItem = existingHistory;
+        Check(Control<Button>(window, "HistoryRedownload").IsEnabled, "existing history row can download another copy");
         Check(Control<Button>(window, "HistoryOpenFile").IsEnabled, "existing history file can open");
         Control<Button>(window, "HistoryRemove").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(File.Exists(existingFile) && historyStore.Read("Existing").Count == 0, "history removal leaves file intact");
@@ -153,6 +167,55 @@ internal static partial class Program
         ClickRowMenu(reopenedGrid, reopenedRows[2], "Remove from queue");
         Check(reopenedGrid.Items.Cast<Track>().Single() == reopenedRows[0], "queue context menu removes the clicked row");
 
+        var mainTabs = Control<TabControl>(reopened, "MainTabs");
+        var showSearch = typeof(MainWindow).GetMethod("ShowSearchResults", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Track[] firstSearch = [new() { Url = "https://example.invalid/search-1", Title = "First result", Selected = false }];
+        var pixel = System.Windows.Media.Imaging.BitmapSource.Create(1, 1, 96, 96,
+            System.Windows.Media.PixelFormats.Bgr24, null, new byte[] { 20, 120, 90 }, 3);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(pixel));
+        using var artworkBytes = new MemoryStream();
+        encoder.Save(artworkBytes);
+        var artwork = artworkBytes.ToArray();
+        var artworkServer = new MusicDownloader.Core.Tests.LoopbackMediaServer((_, _) => ("image/png", artwork));
+        Track[] secondSearch = [new() { Url = "https://example.invalid/search-2", Title = "Second result",
+            ThumbnailUrl = artworkServer.Prefix + "/cover.png", Selected = false }];
+        showSearch.Invoke(reopened, ["First query", SearchProvider.YouTube, firstSearch]);
+        var firstTab = (TabItem)mainTabs.SelectedItem;
+        showSearch.Invoke(reopened, ["Second query", SearchProvider.SoundCloud, secondSearch]);
+        var secondTab = (TabItem)mainTabs.SelectedItem;
+        Check(firstTab != secondTab && firstTab.Content == firstSearch && secondTab.Content == secondSearch &&
+              reopenedGrid.Items.Count == 1, "each online search opens its own tab without adding results to the queue");
+        reopened.UpdateLayout();
+        try
+        {
+            PumpUntil(() => Descendants<TrackThumbnail>(mainTabs).Any(thumbnail => thumbnail.Source != null), TimeSpan.FromSeconds(5));
+            Check(Descendants<TrackThumbnail>(mainTabs).Any(thumbnail => thumbnail.ThumbnailUrl == secondSearch[0].ThumbnailUrl &&
+                thumbnail.Source != null), "search results display cover artwork");
+        }
+        finally { artworkServer.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+        var searchButtons = Descendants<Button>(mainTabs).Where(button => ReferenceEquals(button.DataContext, secondSearch)).ToArray();
+        searchButtons.Single(button => Equals(button.Content, "Select all")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(secondSearch[0].Selected && !firstSearch[0].Selected, "search result selection stays in its own tab");
+        mainTabs.SelectedItem = firstTab;
+        reopened.UpdateLayout();
+        Descendants<Button>(mainTabs).Single(button => ReferenceEquals(button.Tag, secondTab))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(mainTabs.SelectedItem == firstTab && !mainTabs.Items.Contains(secondTab), "the tab close button closes only its own tab");
+        var resultsGrid = Descendants<DataGrid>(mainTabs).Single(table => ReferenceEquals(table.ItemsSource, firstSearch));
+        ClickRowMenu(resultsGrid, firstSearch[0], "Add to queue");
+        var fromMenu = reopenedGrid.Items.Cast<Track>().Single(track => track.Url == firstSearch[0].Url);
+        Check(!firstSearch[0].Selected && fromMenu.State == "Ready", "the result menu queues an unchecked track");
+        ClickRowMenu(reopenedGrid, fromMenu, "Remove from queue");
+        mainTabs.SelectedItem = firstTab;
+        firstSearch[0].Selected = true;
+        reopened.UpdateLayout();
+        Descendants<Button>(mainTabs).Single(button => ReferenceEquals(button.DataContext, firstSearch) && Equals(button.Content, "Add to queue"))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var queuedSearchTrack = reopenedGrid.Items.Cast<Track>().Single(track => track.Url == firstSearch[0].Url);
+        Check(!ReferenceEquals(queuedSearchTrack, firstSearch[0]) && queuedSearchTrack.State == "Ready", "search results can be queued without downloading");
+        ClickRowMenu(reopenedGrid, queuedSearchTrack, "Remove from queue");
+
         reopened.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
         {
             var editor = app.Windows.OfType<Window>().Single(window => window.Title == "Set clip range");
@@ -175,6 +238,24 @@ internal static partial class Program
         inboxGrid.SelectedItem = inboxRows.Single(link => link.RequestId == keptLink.RequestId);
         ClickRowMenu(inboxGrid, inboxRows.Single(link => link.RequestId == removedLink.RequestId), "Remove link");
         Check(inbox.Read().Single().RequestId == keptLink.RequestId, "Inbox context menu removes the clicked saved link");
+        Control<TabItem>(reopened, "HistoryTab").IsSelected = true;
+        var reopenedHistory = Control<DataGrid>(reopened, "HistoryGrid");
+        var historyRow = reopenedHistory.Items.Cast<HistoryEntry>().Single();
+        reopenedHistory.ScrollIntoView(historyRow);
+        reopenedHistory.UpdateLayout();
+        var historyCheckbox = Descendants<CheckBox>(reopenedHistory).Single();
+        var checkboxPeer = new System.Windows.Automation.Peers.CheckBoxAutomationPeer(historyCheckbox);
+        ((System.Windows.Automation.Provider.IToggleProvider)checkboxPeer).Toggle();
+        Check(reopenedHistory.SelectedItems.Contains(historyRow), "History checkbox selects its row");
+        ((System.Windows.Automation.Provider.IToggleProvider)checkboxPeer).Toggle();
+        Check(reopenedHistory.SelectedItems.Count == 0, "History checkbox deselects its row");
+        ClickRowMenu(reopenedHistory, historyRow, "Add to queue");
+        var queuedHistoryTrack = reopenedGrid.Items.Cast<Track>().Single(track => track.Url == historyRow.Url);
+        Check(queuedHistoryTrack.Title == historyRow.Title && queuedHistoryTrack.State == "Ready", "History can queue a track without downloading it");
+        ClickRowMenu(reopenedGrid, queuedHistoryTrack, "Remove from queue");
+        Control<TabItem>(reopened, "HistoryTab").IsSelected = true;
+        ClickRowMenu(reopenedHistory, reopenedHistory.Items.Cast<HistoryEntry>().Single(), "Remove from history");
+        Check(historyStore.Read().Count == 0, "History context menu removes the clicked entry");
         reopened.Close();
         using (var queue = new QueueStore(storage))
         {

@@ -2,9 +2,9 @@ namespace MusicDownloader.Core;
 
 public sealed class DownloadQueue(IDownloadEngine engine, IDownloadHistory? history = null)
 {
-    public async Task RunAsync(IEnumerable<Track> tracks, DownloadOptions options, bool retryOnly, CancellationToken token, int maxConcurrency = 1)
+    public async Task RunAsync(IEnumerable<Track> tracks, DownloadOptions options, bool retryOnly, CancellationToken token, int maxConcurrency = 1, bool includeUnchecked = false)
     {
-        var jobs = tracks.Where(t => t.Selected && !t.IsCollection && !t.RequiresPreview &&
+        var jobs = tracks.Where(t => (t.Selected || includeUnchecked) && !t.IsCollection && !t.RequiresPreview &&
             (retryOnly ? t.State == "Failed" : CanDownload(t, t.ApplyClip(options.Audio)))).ToList();
         var limit = Math.Clamp(maxConcurrency, 1, 4);
         if (limit == 1)
