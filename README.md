@@ -6,6 +6,10 @@ TrackHarbor is a Windows desktop app for collecting media links, choosing tracks
 
 [Windows releases](https://github.com/profi/TrackHarbor/releases) · [Report an issue](https://github.com/profi/TrackHarbor/issues) · [MIT license](LICENSE)
 
+![TrackHarbor in dark mode with a search results tab, cover artwork, and two checked tracks](docs/screenshots/search-results.png)
+
+*Each search gets its own tab. Check the tracks you want and add them to the queue or download them.*
+
 ## What you can do
 
 - **Find tracks.** Search YouTube or SoundCloud. Each search opens a closable results tab with cover art, selection checkboxes, and a right-click menu.
@@ -13,6 +17,12 @@ TrackHarbor is a Windows desktop app for collecting media links, choosing tracks
 - **Save a clip.** Set start and end times per track or paste a timed link. Save audio as MP3, M4A, FLAC, WAV, or the best available source audio. Video output supports MP4 and MKV.
 - **Organize downloads.** Filter your history, queue or redownload several tracks, save destination presets, and export an M3U8 playlist for Mixxx.
 - **Collect links for later.** Save links in the Inbox, optionally send them from Chrome, and check watched playlists for new tracks.
+
+![TrackHarbor in light mode showing per-track clip ranges, download status, and audio format controls](docs/screenshots/download-queue.png)
+
+*The download queue shows each track’s clip range and progress alongside the audio and video controls.*
+
+Screenshots use demo tracks and original sample artwork.
 
 ## Getting started
 
