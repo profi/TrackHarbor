@@ -44,7 +44,7 @@ internal static partial class Program
         var execute = typeof(MainWindow).GetMethod("Execute", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Func<YtDlpEngine, CancellationToken, Task> action = (engine, token) => new DownloadQueue(engine).RunAsync([download], new DownloadOptions(Path.Combine(root, "downloads"), null, true), false, token);
         Task? foreground = null;
-        window.Dispatcher.BeginInvoke(new Action(() => foreground = (Task)execute.Invoke(window, [action])!));
+        window.Dispatcher.BeginInvoke(new Action(() => foreground = (Task)execute.Invoke(window, [action, true])!));
         PumpUntil(() => downloadAccepted.IsCompletedSuccessfully && foreground is { IsCompleted: false }, TimeSpan.FromSeconds(20));
         Check(downloadAccepted.IsCompletedSuccessfully && foreground is { IsCompleted: false }, "real foreground download stalled in operation wrapper");
         using var downloadConnection = downloadAccepted.Result;
