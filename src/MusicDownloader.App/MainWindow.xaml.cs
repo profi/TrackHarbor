@@ -319,6 +319,17 @@ public partial class MainWindow : Window
             InboxNotice.Text = "Select a link to remove.";
             return;
         }
+        RemoveInboxLink(capture);
+    }
+
+    private void RemoveInboxRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Parent: ContextMenu { PlacementTarget: DataGridRow { Item: InboxCapture capture } } })
+            RemoveInboxLink(capture);
+    }
+
+    private void RemoveInboxLink(InboxCapture capture)
+    {
         try
         {
             var removed = inbox.Remove(capture.RequestId);
@@ -406,6 +417,8 @@ public partial class MainWindow : Window
         var total = tracks.Count;
         var selected = tracks.Count(t => t.Selected && !t.IsCollection);
         QueueCountText.Text = total == 1 ? $"1 item · {selected} selected" : $"{total} items · {selected} selected";
+        if (ClearSelectedButton != null)
+            ClearSelectedButton.IsEnabled = TracksGrid?.Items.OfType<Track>().Any(track => track.Selected) == true;
     }
 
     private void Window_DragOver(object sender, DragEventArgs e)
@@ -590,6 +603,24 @@ public partial class MainWindow : Window
     private void SelectAll_Click(object sender, RoutedEventArgs e) { foreach (var t in tracks) t.Selected = !t.IsCollection; UpdateQueueCount(); }
     private void SelectNone_Click(object sender, RoutedEventArgs e) { foreach (var t in tracks) t.Selected = false; UpdateQueueCount(); }
     private void Clear_Click(object sender, RoutedEventArgs e) { tracks.Clear(); UpdateQueueCount(); }
+    private void ClearSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (operation != null || !TracksGrid.CommitEdit()) return;
+        var selected = TracksGrid.Items.OfType<Track>().Where(track => track.Selected).ToArray();
+        foreach (var track in selected)
+            tracks.Remove(track);
+        if (selected.Length > 0)
+            Status.Text = selected.Length == 1 ? "Removed 1 item from the queue." : $"Removed {selected.Length} items from the queue.";
+    }
+
+    private void RemoveQueueRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (operation == null &&
+            sender is MenuItem { Parent: ContextMenu { PlacementTarget: DataGridRow { Item: Track track } } } &&
+            TracksGrid.CommitEdit() && tracks.Remove(track))
+            Status.Text = "Removed 1 item from the queue.";
+    }
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();
     private void CopyError_Click(object sender, RoutedEventArgs e)
     {

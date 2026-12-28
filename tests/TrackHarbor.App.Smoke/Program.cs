@@ -107,14 +107,61 @@ internal static partial class Program
             var restored = queue.Restore().Tracks;
             Check(restored.Count == 3 && restored[0].Selected && restored[0].State == "Ready", "close flush persisted changed selection");
         }
+        var inbox = new InboxStore(Path.Combine(root, "inbox.db"));
+        var keptLink = new InboxCapture(Guid.NewGuid(), "https://example.invalid/keep", DateTimeOffset.UtcNow);
+        var removedLink = new InboxCapture(Guid.NewGuid(), "https://example.invalid/remove", DateTimeOffset.UtcNow);
+        inbox.Save([keptLink, removedLink]);
         var reopened = new MainWindow();
         CheckCustomPreset(reopened, storage, custom);
         Check(Control<ComboBox>(reopened, "Preset").Items.Cast<DownloadPreset>().Single(p => p.Id == DownloadPreset.DownloadsId).Values.Destination == Path.Combine(root, "downloads") &&
               Control<ComboBox>(reopened, "Preset").Items.Cast<DownloadPreset>().Single(p => p.Id == DownloadPreset.MixxxId).Values.Destination == Path.Combine(root, "mixxx"), "both original preset folders survive reopening");
+        reopened.Show();
+        var reopenedGrid = Control<DataGrid>(reopened, "TracksGrid");
+        PumpUntil(() => reopened.IsLoaded && reopenedGrid.IsEnabled, TimeSpan.FromSeconds(45));
+        Check(reopenedGrid.IsEnabled, "startup tool detection leaves the queue enabled");
+        var reopenedRows = reopenedGrid.Items.Cast<Track>().ToArray();
+        reopenedRows[2].Selected = false;
+        var reopenedFilter = Control<TextBox>(reopened, "QueueFilterBox");
+        var clearSelected = Control<Button>(reopened, "ClearSelectedButton");
+        reopenedFilter.Text = "Charlie";
+        Check(!clearSelected.IsEnabled, "hidden checks do not enable Clear selected");
+        reopenedFilter.Text = "Bravo";
+        Check(clearSelected.IsEnabled, "visible checked row enables Clear selected");
+        clearSelected.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(!clearSelected.IsEnabled, "Clear selected disables when the last visible checked row is removed");
+        reopenedFilter.Clear();
+        Check(reopenedGrid.Items.Cast<Track>().SequenceEqual([reopenedRows[0], reopenedRows[2]]), "Clear selected removes only the visible checked row");
+        reopenedGrid.SelectedItem = reopenedRows[0];
+        ClickRowMenu(reopenedGrid, reopenedRows[2], "Remove from queue");
+        Check(reopenedGrid.Items.Cast<Track>().Single() == reopenedRows[0], "queue context menu removes the clicked row");
+
+        Control<TabItem>(reopened, "InboxTab").IsSelected = true;
+        var inboxGrid = Control<DataGrid>(reopened, "InboxGrid");
+        var inboxRows = inboxGrid.Items.Cast<InboxCapture>().ToArray();
+        inboxGrid.SelectedItem = inboxRows.Single(link => link.RequestId == keptLink.RequestId);
+        ClickRowMenu(inboxGrid, inboxRows.Single(link => link.RequestId == removedLink.RequestId), "Remove link");
+        Check(inbox.Read().Single().RequestId == keptLink.RequestId, "Inbox context menu removes the clicked saved link");
         reopened.Close();
+        using (var queue = new QueueStore(storage))
+            Check(queue.Restore().Tracks.Single().Id == "a", "queue removals persist on close");
         app.Shutdown();
         Console.WriteLine("WPF isolated smoke checks passed. No real user data or external media accessed.");
         return 0;
+    }
+
+    private static void ClickRowMenu(DataGrid grid, object item, string header)
+    {
+        grid.ScrollIntoView(item);
+        grid.UpdateLayout();
+        PumpUntil(() => grid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow, TimeSpan.FromSeconds(2));
+        var row = (DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(item);
+        var menu = row.ContextMenu;
+        menu.PlacementTarget = row;
+        menu.IsOpen = true;
+        var command = menu.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, header));
+        Check(command.IsEnabled, $"row menu enables {header}");
+        command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.IsOpen = false;
     }
 
     private static void CheckCustomPreset(Window window, Storage storage, DownloadPreset custom)

@@ -14,6 +14,12 @@
         <ContextMenu x:Key="TrackDetailsMenu">
             <MenuItem Header="Copy details" local:Ui.Icon="&#xE8C8;" Click="CopyRowDetails_Click"/>
             <MenuItem Header="Copy yt-dlp command" local:Ui.Icon="&#xE756;" Click="CopyCommand_Click"/>
+            <Separator/>
+            <MenuItem Header="Remove from queue" local:Ui.Icon="&#xE74D;" Click="RemoveQueueRow_Click"
+                      IsEnabled="{Binding PlacementTarget.IsEnabled, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+        </ContextMenu>
+        <ContextMenu x:Key="InboxLinkMenu">
+            <MenuItem Header="Remove link" local:Ui.Icon="&#xE74D;" Click="RemoveInboxRow_Click"/>
         </ContextMenu>
     </Window.Resources>
 
@@ -136,9 +142,11 @@
                         <CheckBox x:Name="FailedOnlyCheck" DockPanel.Dock="Right" Content="Failed only" Checked="FailedOnly_Changed" Unchecked="FailedOnly_Changed" Margin="{StaticResource GapRightMd}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="QueueCountText" DockPanel.Dock="Right" Text="0 items" Style="{StaticResource MutedText}" Margin="{StaticResource GapRightMd}"/>
                         <!-- These commands lock with the rest of the queue actions while a download runs. -->
-                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsEnabled, ElementName=QueueActions}">
+                        <WrapPanel IsEnabled="{Binding IsEnabled, ElementName=QueueActions}">
                             <Button Content="Select all" local:Ui.Icon="&#xE8B3;" Click="SelectAll_Click" Style="{StaticResource ToolbarButton}"/>
                             <Button Content="Select none" local:Ui.Icon="&#xE8E6;" Click="SelectNone_Click" Style="{StaticResource ToolbarButton}"/>
+                            <Button x:Name="ClearSelectedButton" Content="Clear selected" local:Ui.Icon="&#xE74D;" Click="ClearSelected_Click" Style="{StaticResource SubtleButton}"
+                                    IsEnabled="False" ToolTip="Remove checked rows shown in the queue."/>
                             <Button Content="Expand collection" local:Ui.Icon="&#xE71D;" Click="Expand_Click" Style="{StaticResource ToolbarButton}"/>
                             <Border Style="{StaticResource ToolbarDivider}"/>
                             <Button Content="Open file" local:Ui.Icon="&#xE768;" Click="OpenFile_Click" Style="{StaticResource ToolbarButton}"/>
@@ -153,7 +161,7 @@
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
-                        </StackPanel>
+                        </WrapPanel>
                     </DockPanel>
 
                     <ContentControl Grid.Row="1" Style="{StaticResource Card}" Padding="{StaticResource GridInset}">
@@ -284,6 +292,11 @@
                     </StackPanel>
                     <ContentControl Grid.Row="1" Style="{StaticResource Card}" Padding="{StaticResource GridInset}">
                         <DataGrid x:Name="InboxGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionMode="Single">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="ContextMenu" Value="{StaticResource InboxLinkMenu}"/>
+                                </Style>
+                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
                                 <DataGridCheckBoxColumn Header="Watch" HeaderStyle="{StaticResource CenteredColumnHeader}" Binding="{Binding IsWatched, Mode=OneWay}" Width="{StaticResource ColumnWatch}" CanUserResize="False" ElementStyle="{StaticResource CellCheckBox}"/>
                                 <DataGridTextColumn Header="Saved link" Binding="{Binding Url}" Width="3*" MinWidth="{StaticResource ColumnMinWide}" ElementStyle="{StaticResource CellText}"/>
