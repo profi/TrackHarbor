@@ -47,7 +47,7 @@ public partial class MainWindow
         if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
         { Status.Text = "Guided setup currently supports Windows x64. Choose an existing compatible executable instead."; return; }
         var package = ToolCatalog.Get(kind);
-        var advisory = kind == ToolKind.Ffmpeg ? "\n\nThis FFmpeg build has pending security advisory review. Review the advisories in docs/tool-sources.md before installing; public release is blocked until reviewed." : "";
+        var advisory = kind == ToolKind.Ffmpeg ? "\n\nFFmpeg 9.1 has known, unpatched security advisories, and TrackHarbor's exposure to them has not been fully assessed. Read docs/tool-sources.md in the TrackHarbor folder before installing." : "";
         if (MessageBox.Show(this, $"Install {kind} {package.Version}?\nDownload size: {package.Size}\nSource: {package.Source}\n\nThe publisher checksum is verified before running the tool. Existing versions are preserved.{advisory}", "Confirm tool installation", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         await RunToolOperationAsync(async token =>
         {
